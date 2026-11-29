@@ -20,7 +20,7 @@ namespace BaseOn.Editor.BuildAnimation
     public class BuildAnimationSettings
     {
         public AnimationLayerMode layerMode = AnimationLayerMode.SplitBodyAndHead;
-        public string spritesFolderPath = "Assets/Sprites/K9";
+        public string spritesFolderPath = "Assets/Sprites/Characters/K9";
         public string outputFolderPath = "Assets/Animations/K9";
         public string characterName = "K9";
         public bool overwriteExisting = true;

@@ -15,9 +15,10 @@ namespace BaseOn.Editor.WandSetup
     /// </summary>
     public static class WandCharacterSetup
     {
-        private const string SpritesRoot = "Assets/Sprites/Wand";
+        private const string SpritesRoot = "Assets/Sprites/Characters/Wand";
         private const string AnimRoot = "Assets/Animations/Wand";
-        private const string PrefabsRoot = "Assets/Prefabs";
+        private const string CharPrefabsRoot = "Assets/Prefabs/Characters";
+        private const string ProjPrefabsRoot = "Assets/Prefabs/Projectiles";
         private const string InputActionsPath = "Assets/Settings/InputSystem_Actions.inputactions";
 
         private static readonly string[] Directions = { "up", "left", "down", "right" };
@@ -32,9 +33,11 @@ namespace BaseOn.Editor.WandSetup
         [MenuItem("Tools/LPC/Setup Wand & Fireball Prefabs", false, 130)]
         public static void BuildWandAndFireballPrefabs()
         {
-            EnsureFolder(PrefabsRoot);
-            EnsureFolder($"{AnimRoot}/Body");
-            EnsureFolder($"{AnimRoot}/Head");
+            EnsureFolder(CharPrefabsRoot);
+            EnsureFolder(ProjPrefabsRoot);
+            EnsureFolder($"{AnimRoot}/Body/Idle");
+            EnsureFolder($"{AnimRoot}/Head/Idle");
+            EnsureFolder($"{AnimRoot}/Skill1");
 
             // 1. Tạo Fireball Prefab
             Projectile fireballPrefab = BuildFireballPrefab();
@@ -45,8 +48,8 @@ namespace BaseOn.Editor.WandSetup
             }
 
             // 2. Tạo Wand_Body_Animator & Wand_Head_Animator
-            AnimatorController bodyController = BuildPartAnimator("Body", $"{AnimRoot}/Wand_Body_Animator.controller");
-            AnimatorController headController = BuildPartAnimator("Head", $"{AnimRoot}/Wand_Head_Animator.controller");
+            AnimatorController bodyController = BuildPartAnimator("Body", $"{AnimRoot}/Body/Wand_Body_Animator.controller");
+            AnimatorController headController = BuildPartAnimator("Head", $"{AnimRoot}/Head/Wand_Head_Animator.controller");
 
             if (bodyController == null || headController == null)
             {
@@ -55,7 +58,7 @@ namespace BaseOn.Editor.WandSetup
             }
 
             // 3. Tạo Wand.prefab
-            string wandPrefabPath = $"{PrefabsRoot}/Wand.prefab";
+            string wandPrefabPath = $"{CharPrefabsRoot}/Wand.prefab";
             GameObject root = new GameObject("Wand");
             try
             {
@@ -133,7 +136,7 @@ namespace BaseOn.Editor.WandSetup
 
                 EditorUtility.DisplayDialog(
                     "Setup Wand Hoàn tất",
-                    $"Đã tạo xong:\n- {PrefabsRoot}/Fireball.prefab (Layer: PlayerProjectile, Range: 6)\n- {PrefabsRoot}/Wand.prefab (RangedProjectile)\n- Wand_Body_Animator & Wand_Head_Animator\n\nHãy kéo Wand.prefab từ Assets/Prefabs/ vào Scene để test!",
+                    $"Đã tạo xong:\n- {ProjPrefabsRoot}/Fireball.prefab (Layer: PlayerProjectile, Range: 6)\n- {CharPrefabsRoot}/Wand.prefab (RangedProjectile)\n- Wand_Body_Animator & Wand_Head_Animator\n\nHãy kéo Wand.prefab từ {CharPrefabsRoot}/ vào Scene để test!",
                     "OK");
             }
             finally
@@ -147,8 +150,8 @@ namespace BaseOn.Editor.WandSetup
             string fireballPng = $"{SpritesRoot}/fireball.png";
             EnsureSpritePpu(fireballPng, 32f);
 
-            string fireballAnimPath = $"{AnimRoot}/Wand_Fireball.anim";
-            string boomAnimPath = $"{AnimRoot}/Wand_Boom.anim";
+            string fireballAnimPath = $"{AnimRoot}/Skill1/Fireball/Wand_Fireball.anim";
+            string boomAnimPath = $"{AnimRoot}/Skill1/Effect/Wand_Boom.anim";
             AnimationClip fireballClip = AssetDatabase.LoadAssetAtPath<AnimationClip>(fireballAnimPath);
             AnimationClip boomClip = AssetDatabase.LoadAssetAtPath<AnimationClip>(boomAnimPath);
             if (fireballClip != null)
@@ -162,7 +165,7 @@ namespace BaseOn.Editor.WandSetup
                 }
             }
 
-            string fbCtrlPath = $"{AnimRoot}/Wand_Fireball_Animator.controller";
+            string fbCtrlPath = $"{AnimRoot}/Skill1/Wand_Fireball_Animator.controller";
             if (AssetDatabase.LoadAssetAtPath<AnimatorController>(fbCtrlPath) != null)
             {
                 AssetDatabase.DeleteAsset(fbCtrlPath);
@@ -195,7 +198,7 @@ namespace BaseOn.Editor.WandSetup
             EditorUtility.SetDirty(fbController);
             AssetDatabase.SaveAssets();
 
-            string fbPrefabPath = $"{PrefabsRoot}/Fireball.prefab";
+            string fbPrefabPath = $"{ProjPrefabsRoot}/Fireball.prefab";
             GameObject fbGo = new GameObject("Fireball");
             try
             {
@@ -256,9 +259,9 @@ namespace BaseOn.Editor.WandSetup
                 string dir = Directions[i];
                 string dirTitle = char.ToUpperInvariant(dir[0]) + dir.Substring(1);
 
-                string walkClipPath = $"{AnimRoot}/{partName}/Wand_{partName}_Walk_{dirTitle}.anim";
-                string castClipPath = $"{AnimRoot}/{partName}/Wand_{partName}_Thrust_{dirTitle}.anim";
-                string idleClipPath = $"{AnimRoot}/{partName}/Wand_{partName}_Idle_{dirTitle}.anim";
+                string walkClipPath = $"{AnimRoot}/{partName}/Walk/Wand_{partName}_Walk_{dirTitle}.anim";
+                string castClipPath = $"{AnimRoot}/{partName}/Thrust/Wand_{partName}_Thrust_{dirTitle}.anim";
+                string idleClipPath = $"{AnimRoot}/{partName}/Idle/Wand_{partName}_Idle_{dirTitle}.anim";
 
                 walkClips[i] = AssetDatabase.LoadAssetAtPath<AnimationClip>(walkClipPath);
                 castClips[i] = AssetDatabase.LoadAssetAtPath<AnimationClip>(castClipPath);

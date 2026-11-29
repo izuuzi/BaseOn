@@ -448,7 +448,7 @@ namespace BaseOn.Editor.BuildSprite
     public class DualLayerSetupWindow : EditorWindow
     {
         [SerializeField] private string _lpcSourceFolder = "Assets/LPC/K9";
-        [SerializeField] private string _spritesOutputFolder = "Assets/Sprites/K9";
+        [SerializeField] private string _spritesOutputFolder = "Assets/Sprites/Characters/K9";
         [SerializeField] private string _characterName = "K9";
         [SerializeField] private float _pixelsPerUnit = 32f;
 

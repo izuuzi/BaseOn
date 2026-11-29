@@ -31,7 +31,7 @@ namespace BaseOn.Editor.BuildSprite
     public class BuildSpriteSettings
     {
         public string sourceFolderPath = "Assets/LPC/K9";
-        public string outputFolderPath = "Assets/Sprites/K9";
+        public string outputFolderPath = "Assets/Sprites/Characters/K9";
         public OutputMode outputMode = OutputMode.SpriteSheetPerAnimation;
         public LayerSplitMode layerSplitMode = LayerSplitMode.Merged;
         public bool preserveSubfolders = false;

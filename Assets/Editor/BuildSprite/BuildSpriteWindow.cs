@@ -363,12 +363,12 @@ namespace BaseOn.Editor.BuildSprite
                 string folderName = Path.GetFileName(normalized.TrimEnd('/'));
                 if (!string.IsNullOrEmpty(folderName) && !string.Equals(folderName, "Assets", System.StringComparison.Ordinal))
                 {
-                    _settings.outputFolderPath = $"Assets/Sprites/{folderName}";
+                    _settings.outputFolderPath = $"Assets/Sprites/Characters/{folderName}";
                     return;
                 }
             }
 
-            _settings.outputFolderPath = "Assets/Sprites";
+            _settings.outputFolderPath = "Assets/Sprites/Characters";
         }
 
         private void ScanFolder()
