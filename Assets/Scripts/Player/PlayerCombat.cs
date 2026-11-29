@@ -1,5 +1,6 @@
 using System.Collections;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 
 /// <summary>
@@ -60,19 +61,37 @@ public class PlayerCombat : MonoBehaviour
     private static readonly int MoveYHash  = Animator.StringToHash("MoveY");
 
     // ── Private state ────────────────────────────────────────────
+    [Header("UI Skill Bar (Tùy chọn)")]
+    [SerializeField] private SkillBarUI skillBar = null;
+
     private AimController _aim;
     private PlayerController _playerController;
     private float _cooldownTimer;
+    private float _totalCooldown = 0.5f;
     private bool _isAttacking;
 
     /// <summary>True khi nhân vật đang trong thời gian thực hiện đòn đánh.</summary>
     public bool IsAttacking => _isAttacking;
+
+    /// <summary>Tiến độ hồi chiêu từ 0 (vừa đánh) đến 1 (đã hồi xong).</summary>
+    public float CooldownNormalized => _cooldownTimer <= 0f
+        ? 1f
+        : 1f - Mathf.Clamp01(_cooldownTimer / Mathf.Max(0.001f, _totalCooldown));
+
+    public void SetSkillBar(SkillBarUI bar)
+    {
+        skillBar = bar;
+    }
 
     // ── Unity Lifecycle ──────────────────────────────────────────
     private void Awake()
     {
         _aim = GetComponent<AimController>();
         _playerController = GetComponent<PlayerController>();
+        if (skillBar == null)
+        {
+            skillBar = Object.FindAnyObjectByType<SkillBarUI>();
+        }
     }
 
     private void OnEnable()
@@ -93,9 +112,17 @@ public class PlayerCombat : MonoBehaviour
         if (_cooldownTimer > 0f)
             _cooldownTimer -= Time.deltaTime;
 
-        // Nhận input
+        // Nhận input (bỏ qua nếu đang click chuột lên các ô UI hoặc đang chọn ô skill trống)
         if (attackAction != null && attackAction.action.WasPressedThisFrame())
+        {
+            if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())
+                return;
+
+            if (skillBar != null && !skillBar.CanActivateSelectedSkill())
+                return;
+
             TryAttack();
+        }
     }
 
     // ── Public (dễ gọi từ Online Rpc sau này) ───────────────────
@@ -121,7 +148,8 @@ public class PlayerCombat : MonoBehaviour
     private IEnumerator AttackRoutine(Vector2 aimDir)
     {
         _isAttacking = true;
-        _cooldownTimer = attackCooldown;
+        _totalCooldown = Mathf.Max(0.01f, attackCooldown);
+        _cooldownTimer = _totalCooldown;
 
         // --- Cập nhật MoveX/MoveY trên animator theo hướng nhắm ---
         // để BlendTree chọn đúng clip slash_{dir} và đồng bộ hướng quay của PlayerController

@@ -32,7 +32,7 @@ public class PlayerController : MonoBehaviour
     [SerializeField] private InputActionReference dashAction = null;
     [SerializeField] private float dashDistance = 2f;
     [SerializeField] private float dashDuration = 0.15f;
-    [SerializeField] private float dashCooldown = 0.6f;
+    [SerializeField] private float dashCooldown = 1f;
     [SerializeField] private float ghostSpawnInterval = 0.035f;
     [SerializeField] private float ghostFadeDuration = 0.25f;
     [SerializeField] private Color ghostTintColor = new Color(0.65f, 0.88f, 1f, 0.6f);
@@ -57,10 +57,16 @@ public class PlayerController : MonoBehaviour
     private Vector2 _dashDirection;
     private float _dashRemainingTime;
     private float _dashCooldownTimer;
+    private float _dashTotalCooldown = 1f;
     private float _ghostSpawnTimer;
 
     /// <summary>True khi nhân vật đang trong trạng thái lướt (Dash).</summary>
     public bool IsDashing => _isDashing;
+
+    /// <summary>Tiến độ hồi chiêu Dash từ 0 (vừa lướt) đến 1 (đã hồi xong).</summary>
+    public float DashCooldownNormalized => _dashCooldownTimer <= 0f
+        ? 1f
+        : 1f - Mathf.Clamp01(_dashCooldownTimer / Mathf.Max(0.001f, _dashTotalCooldown));
 
     private void Awake()
     {
@@ -236,7 +242,8 @@ public class PlayerController : MonoBehaviour
         _dashDirection = dir;
         _isDashing = true;
         _dashRemainingTime = Mathf.Max(0.02f, dashDuration);
-        _dashCooldownTimer = Mathf.Max(_dashRemainingTime, dashCooldown);
+        _dashTotalCooldown = Mathf.Max(_dashRemainingTime, dashCooldown);
+        _dashCooldownTimer = _dashTotalCooldown;
 
         // Xoay hướng nhân vật khớp với hướng lướt để bóng mờ và tư thế lướt đúng hướng ngay frame đầu
         _lastBodyDir = ResolveBodyDirection(dir);
