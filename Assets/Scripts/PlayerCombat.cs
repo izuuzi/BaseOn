@@ -109,6 +109,9 @@ public class PlayerCombat : MonoBehaviour
         if (_isAttacking || _cooldownTimer > 0f)
             return false;
 
+        if (_playerController != null && _playerController.IsDashing)
+            return false;
+
         StartCoroutine(AttackRoutine(_aim.AimDirection));
         return true;
     }

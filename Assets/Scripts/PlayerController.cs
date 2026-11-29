@@ -27,26 +27,54 @@ public class PlayerController : MonoBehaviour
     [SerializeField] private bool headLookSidewaysOnDiagonalUp = true;
     [SerializeField] private bool headLookDownOnDiagonalDown = true;
 
+    [Header("Dash & Afterimage")]
+    [Tooltip("Input Action cho phím lướt (vd: Player/Jump hoặc Player/Dash). Nếu để trống sẽ mặc định nhận phím Space.")]
+    [SerializeField] private InputActionReference dashAction = null;
+    [SerializeField] private float dashDistance = 2f;
+    [SerializeField] private float dashDuration = 0.15f;
+    [SerializeField] private float dashCooldown = 0.6f;
+    [SerializeField] private float ghostSpawnInterval = 0.035f;
+    [SerializeField] private float ghostFadeDuration = 0.25f;
+    [SerializeField] private Color ghostTintColor = new Color(0.65f, 0.88f, 1f, 0.6f);
+
     private static readonly int MoveXHash = Animator.StringToHash("MoveX");
     private static readonly int MoveYHash = Animator.StringToHash("MoveY");
     private static readonly int IsMovingHash = Animator.StringToHash("IsMoving");
 
     private Rigidbody2D _rb;
     private PlayerCombat _combat;
+    private AimController _aim;
+    private SpriteRenderer _bodySr;
+    private SpriteRenderer _headSr;
+
     private Vector2 _moveInput;
     private Vector2 _lastBodyDir = Vector2.down;
     private Vector2 _lastHeadDir = Vector2.down;
     private bool _wasMoving;
 
+    // Dash state
+    private bool _isDashing;
+    private Vector2 _dashDirection;
+    private float _dashRemainingTime;
+    private float _dashCooldownTimer;
+    private float _ghostSpawnTimer;
+
+    /// <summary>True khi nhân vật đang trong trạng thái lướt (Dash).</summary>
+    public bool IsDashing => _isDashing;
+
     private void Awake()
     {
         _rb = GetComponent<Rigidbody2D>();
         _combat = GetComponent<PlayerCombat>();
+        _aim = GetComponent<AimController>();
 
         if (bodyAnimator == null)
         {
             bodyAnimator = GetComponent<Animator>();
         }
+
+        if (bodyAnimator != null) _bodySr = bodyAnimator.GetComponent<SpriteRenderer>();
+        if (headAnimator != null) _headSr = headAnimator.GetComponent<SpriteRenderer>();
     }
 
     /// <summary>Cập nhật hướng nhìn hiện tại của cả thân và đầu (dùng khi tấn công theo hướng chuột).</summary>
@@ -59,39 +87,61 @@ public class PlayerController : MonoBehaviour
 
     private void OnEnable()
     {
-        if (moveAction != null)
-        {
-            moveAction.action.Enable();
-        }
+        if (moveAction != null) moveAction.action.Enable();
+        if (dashAction != null) dashAction.action.Enable();
     }
 
     private void OnDisable()
     {
-        if (moveAction != null)
-        {
-            moveAction.action.Disable();
-        }
+        if (moveAction != null) moveAction.action.Disable();
+        if (dashAction != null) dashAction.action.Disable();
     }
 
     private void Update()
     {
+        if (_dashCooldownTimer > 0f)
+        {
+            _dashCooldownTimer -= Time.deltaTime;
+        }
+
         bool isAttacking = _combat != null && _combat.IsAttacking;
-        if (isAttacking && lockMovementWhileAttacking)
+
+        // Đọc input di chuyển trước để biết đang đứng yên hay đang bấm WASD khi bấm Space
+        Vector2 rawMove = moveAction != null ? moveAction.action.ReadValue<Vector2>() : Vector2.zero;
+        if (rawMove.sqrMagnitude > 1f)
+        {
+            rawMove.Normalize();
+        }
+
+        // Xử lý bấm lướt (Space)
+        if (WasDashPressedThisFrame())
+        {
+            TryDash(rawMove);
+        }
+
+        // Sinh bóng mờ liên tục trong lúc đang lướt
+        if (_isDashing)
+        {
+            _ghostSpawnTimer -= Time.deltaTime;
+            if (_ghostSpawnTimer <= 0f)
+            {
+                SpawnAfterimage();
+                _ghostSpawnTimer = Mathf.Max(0.01f, ghostSpawnInterval);
+            }
+        }
+
+        if (_isDashing || (isAttacking && lockMovementWhileAttacking))
         {
             _moveInput = Vector2.zero;
         }
         else
         {
-            _moveInput = moveAction != null ? moveAction.action.ReadValue<Vector2>() : Vector2.zero;
-            if (_moveInput.sqrMagnitude > 1f)
-            {
-                _moveInput.Normalize();
-            }
+            _moveInput = rawMove;
         }
 
         bool isMoving = _moveInput.sqrMagnitude > 0.01f;
 
-        if (!isAttacking)
+        if (!isAttacking && !_isDashing)
         {
             if (isMoving)
             {
@@ -108,7 +158,7 @@ public class PlayerController : MonoBehaviour
                 SyncHeadPhaseToBody();
             }
         }
-        else
+        else if (isAttacking)
         {
             // Khi đang chém, chỉ cập nhật IsMoving để tránh ghi đè MoveX/MoveY của hướng chém.
             if (bodyAnimator != null) bodyAnimator.SetBool(IsMovingHash, isMoving);
@@ -120,6 +170,33 @@ public class PlayerController : MonoBehaviour
 
     private void FixedUpdate()
     {
+        if (_isDashing)
+        {
+            float safeDuration = Mathf.Max(0.02f, dashDuration);
+            float dashSpeed = dashDistance / safeDuration;
+
+            if (_dashRemainingTime <= 0f)
+            {
+                _isDashing = false;
+                _rb.linearVelocity = Vector2.zero;
+                return;
+            }
+
+            if (_dashRemainingTime < Time.fixedDeltaTime)
+            {
+                // Bước vật lý cuối cùng: tỉ lệ hóa vận tốc để tổng quãng đường chính xác bằng dashDistance (2 đơn vị)
+                float ratio = _dashRemainingTime / Time.fixedDeltaTime;
+                _rb.linearVelocity = _dashDirection * (dashSpeed * ratio);
+                _dashRemainingTime = 0f;
+            }
+            else
+            {
+                _rb.linearVelocity = _dashDirection * dashSpeed;
+                _dashRemainingTime -= Time.fixedDeltaTime;
+            }
+            return;
+        }
+
         if (lockMovementWhileAttacking && _combat != null && _combat.IsAttacking)
         {
             _rb.linearVelocity = Vector2.zero;
@@ -127,6 +204,68 @@ public class PlayerController : MonoBehaviour
         }
 
         _rb.linearVelocity = _moveInput * moveSpeed;
+    }
+
+    /// <summary>
+    /// Thử thực hiện lướt (Dash). Tách riêng hàm để dễ đồng bộ Online sau này.
+    /// - Chờ đòn đánh hoàn tất mới được lướt.
+    /// - Đang di chuyển: lướt theo hướng WASD. Đứng yên: lướt theo hướng trỏ chuột.
+    /// </summary>
+    public bool TryDash(Vector2 currentMoveInput)
+    {
+        if (_isDashing || _dashCooldownTimer > 0f)
+            return false;
+
+        if (_combat != null && _combat.IsAttacking)
+            return false;
+
+        Vector2 dir;
+        if (currentMoveInput.sqrMagnitude > 0.01f)
+        {
+            dir = currentMoveInput.normalized;
+        }
+        else if (_aim != null && _aim.AimDirection.sqrMagnitude > 0.001f)
+        {
+            dir = _aim.AimDirection.normalized;
+        }
+        else
+        {
+            dir = _lastBodyDir.sqrMagnitude > 0.001f ? _lastBodyDir.normalized : Vector2.down;
+        }
+
+        _dashDirection = dir;
+        _isDashing = true;
+        _dashRemainingTime = Mathf.Max(0.02f, dashDuration);
+        _dashCooldownTimer = Mathf.Max(_dashRemainingTime, dashCooldown);
+
+        // Xoay hướng nhân vật khớp với hướng lướt để bóng mờ và tư thế lướt đúng hướng ngay frame đầu
+        _lastBodyDir = ResolveBodyDirection(dir);
+        _lastHeadDir = ResolveHeadDirection(dir);
+        UpdateAnimator(bodyAnimator, true, _lastBodyDir);
+        UpdateAnimator(headAnimator, true, _lastHeadDir);
+        if (bodyAnimator != null) bodyAnimator.Update(0f);
+        if (headAnimator != null) headAnimator.Update(0f);
+
+        // Tạo ngay bóng mờ đầu tiên tại điểm xuất phát
+        SpawnAfterimage();
+        _ghostSpawnTimer = Mathf.Max(0.01f, ghostSpawnInterval);
+        return true;
+    }
+
+    private bool WasDashPressedThisFrame()
+    {
+        if (dashAction != null)
+        {
+            return dashAction.action.WasPressedThisFrame();
+        }
+
+        return Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame;
+    }
+
+    private void SpawnAfterimage()
+    {
+        string layerName = _bodySr != null ? _bodySr.sortingLayerName : "Entities";
+        AfterimageGhost.Spawn(_bodySr, _headSr, transform.position, ghostTintColor, ghostFadeDuration, layerName, -1);
     }
 
     private Vector2 ResolveBodyDirection(Vector2 input)
