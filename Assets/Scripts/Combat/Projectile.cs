@@ -111,6 +111,11 @@ public class Projectile : MonoBehaviour
         _hasHit = true;
         if (_col != null) _col.enabled = false;
 
+        if (CameraController2D.Instance != null)
+        {
+            CameraController2D.Instance.TriggerShake(0.08f, 0.1f);
+        }
+
         if (animator != null && !string.IsNullOrEmpty(hitTriggerName) && destroyDelayOnHit > 0f)
         {
             if (resetRotationOnHit)
