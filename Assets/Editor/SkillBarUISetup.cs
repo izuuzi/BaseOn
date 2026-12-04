@@ -1,4 +1,3 @@
-using System;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -9,10 +8,11 @@ using UnityEngine.UI;
 namespace BaseOn.Editor.UISetup
 {
     /// <summary>
-    /// Tạo nhanh thanh Skill Bar UI (4 ô kỹ năng + 1 ô Dash bên phải) khớp chuẩn 32 PPU:
+    /// Tạo thanh SkillHUDCanvas dùng chung (lưu thành Assets/Prefabs/UI/SkillHUDCanvas.prefab và đặt vào Scene)
+    /// đồng thời tự gắn icon kỹ năng riêng lên Prefab K9 và Wand:
+    /// - Frame nằm lớp dưới cùng -> ArtDim -> ArtFill nằm trên cùng (không bị lòng khung trắng che mất Art)
     /// - Khoảng cách giữa các khung = 0.2 đơn vị (6.4 px tại PPU = 32)
-    /// - Mặc định ô 1 ở trạng thái selected (gắn art Slash của K9), ô 2-4 trống ở trạng thái none
-    /// - Ô Dash nằm ngay cạnh phải, không chọn được (luôn none), hiển thị cooldown 1s khi bấm Space
+    /// - Chuyển đổi qua lại giữa K9 và Wand sẽ tự động đổi bộ icon trên cùng 1 Skill Bar!
     /// </summary>
     public static class SkillBarUISetup
     {
@@ -23,16 +23,23 @@ namespace BaseOn.Editor.UISetup
 
         private const string FrameNonePath = "Assets/Sprites/UI/SkillFrame/frame_none.png";
         private const string FrameSelectedPath = "Assets/Sprites/UI/SkillFrame/frame_selected.png";
-        private const string K9Skill1ArtPath = "Assets/Sprites/UI/Characters/K9/Skill1/skill1_k9_art.png";
-        private const string K9DashArtPath = "Assets/Sprites/UI/Characters/K9/Dash/dash.png";
+        private const string CommonDashArtPath = "Assets/Sprites/UI/Common/dash.png";
+        private const string K9Skill1ArtPath = "Assets/Sprites/UI/Characters/K9/k9_skill1_slash.png";
+        private const string WandSkill1ArtPath = "Assets/Sprites/UI/Characters/Wand/wand_skill1_fireball.png";
+
+        private const string K9PrefabPath = "Assets/Prefabs/Characters/K9.prefab";
+        private const string WandPrefabPath = "Assets/Prefabs/Characters/Wand.prefab";
+        private const string HudPrefabFolder = "Assets/Prefabs/UI";
+        private const string HudPrefabPath = "Assets/Prefabs/UI/SkillHUDCanvas.prefab";
 
         [MenuItem("Tools/LPC/Setup Skill Bar UI", false, 140)]
         public static void SetupSkillBarInActiveScene()
         {
             Sprite frameNone = LoadFirstSprite(FrameNonePath);
             Sprite frameSelected = LoadFirstSprite(FrameSelectedPath);
+            Sprite dashArt = LoadFirstSprite(CommonDashArtPath);
             Sprite k9Skill1Art = LoadFirstSprite(K9Skill1ArtPath);
-            Sprite dashArt = LoadFirstSprite(K9DashArtPath);
+            Sprite wandSkill1Art = LoadFirstSprite(WandSkill1ArtPath);
 
             if (frameNone == null || frameSelected == null)
             {
@@ -43,35 +50,113 @@ namespace BaseOn.Editor.UISetup
                 return;
             }
 
+            // 1. Gán sẵn bộ icon riêng lên Prefab K9 và Wand
+            AssignIconsToCharacterPrefab(K9PrefabPath, k9Skill1Art);
+            AssignIconsToCharacterPrefab(WandPrefabPath, wandSkill1Art);
+
             EnsureEventSystem();
+            EnsureFolder(HudPrefabFolder);
 
-            // Tính độ phân giải tham chiếu để 32 UI pixels = đúng 1 đơn vị thế giới (World Unit)
-            Camera cam = Camera.main != null ? Camera.main : UnityEngine.Object.FindAnyObjectByType<Camera>();
-            float orthoSize = (cam != null && cam.orthographic) ? cam.orthographicSize : 7f;
-            float refHeight = orthoSize * 2f * PixelsPerUnit; // vd: 7 * 2 * 32 = 448
-            float refWidth = Mathf.Round(refHeight * 16f / 9f);
-
-            Canvas canvas = FindOrCreateSkillCanvas(refWidth, refHeight);
-
-            // Xóa SkillBarRoot cũ nếu chạy lại tool để cập nhật sạch sẽ
-            Transform existingBar = canvas.transform.Find("SkillBarRoot");
-            if (existingBar != null)
+            // 2. Xóa SkillHUDCanvas cũ trong Scene (nếu có) trước khi dựng và lưu Prefab dùng chung
+            GameObject oldSceneHud = GameObject.Find("SkillHUDCanvas");
+            if (oldSceneHud != null)
             {
-                Undo.DestroyObjectImmediate(existingBar.gameObject);
+                Undo.DestroyObjectImmediate(oldSceneHud);
             }
 
+            Camera cam = Camera.main != null ? Camera.main : Object.FindAnyObjectByType<Camera>();
+            float orthoSize = (cam != null && cam.orthographic) ? cam.orthographicSize : 7f;
+            float refHeight = orthoSize * 2f * PixelsPerUnit;
+            float refWidth = Mathf.Round(refHeight * 16f / 9f);
+
+            // 3. Dựng cấu trúc SkillHUDCanvas tạm, lưu thành Prefab dùng chung tại Assets/Prefabs/UI/SkillHUDCanvas.prefab
+            GameObject tempCanvasGo = BuildHudCanvasHierarchy(refWidth, refHeight, frameNone, frameSelected, dashArt, k9Skill1Art);
+            GameObject savedHudPrefab;
+            try
+            {
+                savedHudPrefab = PrefabUtility.SaveAsPrefabAsset(tempCanvasGo, HudPrefabPath);
+                AssetDatabase.SaveAssets();
+            }
+            finally
+            {
+                Object.DestroyImmediate(tempCanvasGo);
+            }
+
+            // 4. Đặt instance của SkillHUDCanvas.prefab vào Scene hiện tại và kết nối với nhân vật đang Active
+            GameObject sceneHudInstance = (GameObject)PrefabUtility.InstantiatePrefab(savedHudPrefab);
+            Undo.RegisterCreatedObjectUndo(sceneHudInstance, "Instantiate SkillHUDCanvas");
+
+            SkillBarUI skillBar = sceneHudInstance.GetComponentInChildren<SkillBarUI>();
+            PlayerController activePc = Object.FindAnyObjectByType<PlayerController>();
+            PlayerCombat activeCombat = activePc != null ? activePc.GetComponent<PlayerCombat>() : Object.FindAnyObjectByType<PlayerCombat>();
+
+            if (activePc != null)
+            {
+                var pcSo = new SerializedObject(activePc);
+                pcSo.FindProperty("dashCooldown").floatValue = 1f;
+                pcSo.ApplyModifiedPropertiesWithoutUndo();
+                EditorUtility.SetDirty(activePc);
+            }
+
+            if (skillBar != null && activeCombat != null)
+            {
+                // Đồng bộ icon ngay trong Edit Mode theo nhân vật đang Active trong Scene
+                Sprite activeSkill1 = activeCombat.GetSkillIcon(0);
+                if (activeSkill1 == null)
+                {
+                    activeSkill1 = activePc != null && activePc.name.ToLowerInvariant().Contains("wand") ? wandSkill1Art : k9Skill1Art;
+                    AssignSkill1IconToComponent(activeCombat, activeSkill1);
+                }
+
+                skillBar.BindToCharacter(activePc, activeCombat);
+                EditorUtility.SetDirty(skillBar);
+            }
+
+            EditorSceneManager.MarkSceneDirty(sceneHudInstance.scene);
+            Selection.activeGameObject = sceneHudInstance;
+
+            EditorUtility.DisplayDialog(
+                "Setup Skill Bar UI Hoàn tất",
+                $"Đã tạo Prefab UI dùng chung '{HudPrefabPath}' và cập nhật vào Scene:\n" +
+                "- Gắn sẵn icon Slash lên K9.prefab và icon Fireball lên Wand.prefab\n" +
+                "- Khi bật K9 hoặc Wand trong Scene, thanh Skill Bar tự động đổi sang đúng bộ icon của nhân vật đó!\n\n" +
+                "Hãy bấm Ctrl+S lưu Scene và bấm Play để test!",
+                "OK");
+        }
+
+        private static GameObject BuildHudCanvasHierarchy(
+            float refWidth,
+            float refHeight,
+            Sprite frameNone,
+            Sprite frameSelected,
+            Sprite dashArt,
+            Sprite previewSkill1Art)
+        {
+            GameObject canvasGo = new GameObject("SkillHUDCanvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+
+            Canvas canvas = canvasGo.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.pixelPerfect = true;
+            canvas.sortingOrder = 100;
+
+            CanvasScaler scaler = canvasGo.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(refWidth, refHeight);
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+            scaler.matchWidthOrHeight = 1f;
+            scaler.referencePixelsPerUnit = PixelsPerUnit;
+
             GameObject barGo = new GameObject("SkillBarRoot", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(ContentSizeFitter), typeof(SkillBarUI));
-            Undo.RegisterCreatedObjectUndo(barGo, "Create Skill Bar UI");
-            barGo.transform.SetParent(canvas.transform, false);
+            barGo.transform.SetParent(canvasGo.transform, false);
 
             RectTransform barRect = barGo.GetComponent<RectTransform>();
             barRect.anchorMin = new Vector2(0.5f, 0f);
             barRect.anchorMax = new Vector2(0.5f, 0f);
             barRect.pivot = new Vector2(0.5f, 0f);
-            barRect.anchoredPosition = new Vector2(0f, 0.5f * PixelsPerUnit); // Cách đáy màn hình 0.5 đơn vị
+            barRect.anchoredPosition = new Vector2(0f, 0.5f * PixelsPerUnit);
 
             HorizontalLayoutGroup layout = barGo.GetComponent<HorizontalLayoutGroup>();
-            layout.spacing = SlotSpacingUnits * PixelsPerUnit; // 0.2 * 32 = 6.4 px (đúng 0.2 đơn vị)
+            layout.spacing = SlotSpacingUnits * PixelsPerUnit; // 0.2 * 32 = 6.4 px
             layout.childAlignment = TextAnchor.MiddleCenter;
             layout.childControlWidth = false;
             layout.childControlHeight = false;
@@ -82,24 +167,21 @@ namespace BaseOn.Editor.UISetup
             fitter.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
             fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
-            // Tạo 4 ô kỹ năng chính (ô 1 có Slash art & selected, ô 2-4 trống & none)
             var mainSlots = new SkillSlotUI[4];
             for (int i = 0; i < 4; i++)
             {
-                Sprite art = (i == 0) ? k9Skill1Art : null;
-                bool isDefaultSelected = (i == 0);
+                Sprite art = (i == 0) ? previewSkill1Art : null;
                 mainSlots[i] = CreateSlotObject(
                     barGo.transform,
                     $"SkillSlot_{i + 1}",
                     i,
                     selectable: true,
-                    isSelected: isDefaultSelected,
+                    isSelected: i == 0,
                     frameNone,
                     frameSelected,
                     art);
             }
 
-            // Tạo ô Dash ngay bên phải khay skill (không chọn được, luôn none, gắn art dash)
             SkillSlotUI dashSlot = CreateSlotObject(
                 barGo.transform,
                 "DashSlot",
@@ -110,15 +192,10 @@ namespace BaseOn.Editor.UISetup
                 frameSelected,
                 dashArt);
 
-            // Gán tham chiếu cho SkillBarUI
             SkillBarUI skillBar = barGo.GetComponent<SkillBarUI>();
-            PlayerController pc = UnityEngine.Object.FindAnyObjectByType<PlayerController>();
-            PlayerCombat combat = pc != null ? pc.GetComponent<PlayerCombat>() : UnityEngine.Object.FindAnyObjectByType<PlayerCombat>();
-
             var barSo = new SerializedObject(skillBar);
-            barSo.FindProperty("playerController").objectReferenceValue = pc;
-            barSo.FindProperty("playerCombat").objectReferenceValue = combat;
             barSo.FindProperty("dashSlot").objectReferenceValue = dashSlot;
+            barSo.FindProperty("defaultDashIcon").objectReferenceValue = dashArt;
             barSo.FindProperty("defaultSelectedIndex").intValue = 0;
 
             SerializedProperty slotsProp = barSo.FindProperty("skillSlots");
@@ -129,33 +206,7 @@ namespace BaseOn.Editor.UISetup
             }
             barSo.ApplyModifiedPropertiesWithoutUndo();
 
-            // Đảm bảo Player trong Scene có dashCooldown = 1s và liên kết SkillBarUI
-            if (pc != null)
-            {
-                var pcSo = new SerializedObject(pc);
-                pcSo.FindProperty("dashCooldown").floatValue = 1f;
-                pcSo.ApplyModifiedPropertiesWithoutUndo();
-                EditorUtility.SetDirty(pc);
-            }
-            if (combat != null)
-            {
-                var cbSo = new SerializedObject(combat);
-                cbSo.FindProperty("skillBar").objectReferenceValue = skillBar;
-                cbSo.ApplyModifiedPropertiesWithoutUndo();
-                EditorUtility.SetDirty(combat);
-            }
-
-            EditorSceneManager.MarkSceneDirty(barGo.scene);
-            Selection.activeGameObject = barGo;
-
-            EditorUtility.DisplayDialog(
-                "Setup Skill Bar UI Hoàn tất",
-                "Đã tạo xong thanh Skill Bar (4 ô Skill + 1 ô Dash bên phải, khoảng cách 0.2 đơn vị):\n" +
-                "- Ô 1: Selected + Art Slash (K9)\n" +
-                "- Ô 2, 3, 4: None (Trống)\n" +
-                "- Ô Dash: Cố định trạng thái None, Cooldown = 1 giây (Space)\n\n" +
-                "Hãy bấm Ctrl+S lưu Scene và bấm Play để test!",
-                "OK");
+            return canvasGo;
         }
 
         private static SkillSlotUI CreateSlotObject(
@@ -174,7 +225,20 @@ namespace BaseOn.Editor.UISetup
             RectTransform slotRect = slotGo.GetComponent<RectTransform>();
             slotRect.sizeDelta = new Vector2(FramePixelSize, FramePixelSize);
 
-            // 1. Nền mờ của Art khi đang hồi chiêu (nằm dưới cùng)
+            // 1. Frame tạo ĐẦU TIÊN -> nằm lớp dưới cùng làm nền và nhận click chuột
+            GameObject frameGo = new GameObject("Frame", typeof(RectTransform), typeof(Image));
+            frameGo.transform.SetParent(slotGo.transform, false);
+            RectTransform frameRect = frameGo.GetComponent<RectTransform>();
+            frameRect.anchorMin = Vector2.zero;
+            frameRect.anchorMax = Vector2.one;
+            frameRect.offsetMin = Vector2.zero;
+            frameRect.offsetMax = Vector2.zero;
+
+            Image frameImg = frameGo.GetComponent<Image>();
+            frameImg.sprite = (selectable && isSelected) ? frameSelected : frameNone;
+            frameImg.raycastTarget = true;
+
+            // 2. ArtDim nằm ở giữa (bóng mờ icon khi đang hồi chiêu)
             GameObject dimGo = new GameObject("ArtDim", typeof(RectTransform), typeof(Image));
             dimGo.transform.SetParent(slotGo.transform, false);
             RectTransform dimRect = dimGo.GetComponent<RectTransform>();
@@ -188,7 +252,7 @@ namespace BaseOn.Editor.UISetup
             dimImg.raycastTarget = false;
             dimImg.enabled = false;
 
-            // 2. Art chính hiện dần từ trên xuống theo tiến độ hồi chiêu
+            // 3. ArtFill tạo CUỐI CÙNG -> nằm lớp trên cùng, hiện dần từ trên xuống dưới
             GameObject fillGo = new GameObject("ArtFill", typeof(RectTransform), typeof(Image));
             fillGo.transform.SetParent(slotGo.transform, false);
             RectTransform fillRect = fillGo.GetComponent<RectTransform>();
@@ -206,19 +270,6 @@ namespace BaseOn.Editor.UISetup
             fillImg.raycastTarget = false;
             fillImg.enabled = artSprite != null;
 
-            // 3. Khung viền (Frame: None / Selected) nằm trên cùng để nhận click chuột
-            GameObject frameGo = new GameObject("Frame", typeof(RectTransform), typeof(Image));
-            frameGo.transform.SetParent(slotGo.transform, false);
-            RectTransform frameRect = frameGo.GetComponent<RectTransform>();
-            frameRect.anchorMin = Vector2.zero;
-            frameRect.anchorMax = Vector2.one;
-            frameRect.offsetMin = Vector2.zero;
-            frameRect.offsetMax = Vector2.zero;
-
-            Image frameImg = frameGo.GetComponent<Image>();
-            frameImg.sprite = (selectable && isSelected) ? frameSelected : frameNone;
-            frameImg.raycastTarget = true;
-
             SkillSlotUI slotUi = slotGo.GetComponent<SkillSlotUI>();
             var so = new SerializedObject(slotUi);
             so.FindProperty("frameImage").objectReferenceValue = frameImg;
@@ -235,44 +286,49 @@ namespace BaseOn.Editor.UISetup
             return slotUi;
         }
 
-        private static Canvas FindOrCreateSkillCanvas(float refWidth, float refHeight)
+        private static void AssignIconsToCharacterPrefab(string prefabPath, Sprite skill1Sprite)
         {
-            GameObject existing = GameObject.Find("SkillHUDCanvas");
-            if (existing != null && existing.TryGetComponent(out Canvas existingCanvas))
+            if (skill1Sprite == null) return;
+            GameObject prefabAsset = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
+            if (prefabAsset == null) return;
+
+            PlayerCombat combat = prefabAsset.GetComponent<PlayerCombat>();
+            if (combat != null)
             {
-                if (existing.TryGetComponent(out CanvasScaler existingScaler))
-                {
-                    ConfigureScaler(existingScaler, refWidth, refHeight);
-                }
-                return existingCanvas;
+                AssignSkill1IconToComponent(combat, skill1Sprite);
             }
 
-            GameObject canvasGo = new GameObject("SkillHUDCanvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
-            Undo.RegisterCreatedObjectUndo(canvasGo, "Create SkillHUDCanvas");
+            PlayerController pc = prefabAsset.GetComponent<PlayerController>();
+            if (pc != null)
+            {
+                var pcSo = new SerializedObject(pc);
+                pcSo.FindProperty("dashCooldown").floatValue = 1f;
+                pcSo.ApplyModifiedPropertiesWithoutUndo();
+            }
 
-            Canvas canvas = canvasGo.GetComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.pixelPerfect = true;
-            canvas.sortingOrder = 100;
-
-            CanvasScaler scaler = canvasGo.GetComponent<CanvasScaler>();
-            ConfigureScaler(scaler, refWidth, refHeight);
-
-            return canvas;
+            PrefabUtility.SavePrefabAsset(prefabAsset);
         }
 
-        private static void ConfigureScaler(CanvasScaler scaler, float refWidth, float refHeight)
+        private static void AssignSkill1IconToComponent(PlayerCombat combat, Sprite skill1Sprite)
         {
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(refWidth, refHeight);
-            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
-            scaler.matchWidthOrHeight = 1f; // Khớp chiều cao Camera để 32 UI px = đúng 1 World Unit
-            scaler.referencePixelsPerUnit = PixelsPerUnit;
+            var so = new SerializedObject(combat);
+            SerializedProperty arr = so.FindProperty("skillIcons");
+            arr.arraySize = 4;
+            arr.GetArrayElementAtIndex(0).objectReferenceValue = skill1Sprite;
+            for (int i = 1; i < 4; i++)
+            {
+                if (arr.GetArrayElementAtIndex(i).objectReferenceValue == null)
+                {
+                    arr.GetArrayElementAtIndex(i).objectReferenceValue = null;
+                }
+            }
+            so.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(combat);
         }
 
         private static void EnsureEventSystem()
         {
-            EventSystem existing = UnityEngine.Object.FindAnyObjectByType<EventSystem>();
+            EventSystem existing = Object.FindAnyObjectByType<EventSystem>();
             if (existing != null)
             {
                 if (existing.GetComponent<BaseInputModule>() == null)
@@ -291,12 +347,28 @@ namespace BaseOn.Editor.UISetup
             Sprite direct = AssetDatabase.LoadAssetAtPath<Sprite>(assetPath);
             if (direct != null) return direct;
 
-            UnityEngine.Object[] all = AssetDatabase.LoadAllAssetsAtPath(assetPath);
-            foreach (UnityEngine.Object obj in all)
+            Object[] all = AssetDatabase.LoadAllAssetsAtPath(assetPath);
+            foreach (Object obj in all)
             {
                 if (obj is Sprite sp) return sp;
             }
             return null;
+        }
+
+        private static void EnsureFolder(string assetFolderPath)
+        {
+            if (AssetDatabase.IsValidFolder(assetFolderPath)) return;
+            string[] segments = assetFolderPath.Split('/');
+            string current = segments[0];
+            for (int i = 1; i < segments.Length; i++)
+            {
+                string next = $"{current}/{segments[i]}";
+                if (!AssetDatabase.IsValidFolder(next))
+                {
+                    AssetDatabase.CreateFolder(current, segments[i]);
+                }
+                current = next;
+            }
         }
     }
 }

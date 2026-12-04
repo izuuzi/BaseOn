@@ -54,6 +54,7 @@ public class PlayerController : MonoBehaviour
 
     // Dash state
     private bool _isDashing;
+    private bool _externalInputLocked;
     private Vector2 _dashDirection;
     private float _dashRemainingTime;
     private float _dashCooldownTimer;
@@ -63,6 +64,22 @@ public class PlayerController : MonoBehaviour
     /// <summary>True khi nhân vật đang trong trạng thái lướt (Dash).</summary>
     public bool IsDashing => _isDashing;
 
+    /// <summary>True khi điều khiển bị khóa tạm thời (ví dụ đang chiếu Cutscene / hướng dẫn trên Map).</summary>
+    public bool IsInputLocked => _externalInputLocked;
+
+    /// <summary>Khóa hoặc mở khóa điều khiển nhân vật từ hệ thống bên ngoài (Camera Cutscene, hội thoại...).</summary>
+    public void SetExternalInputLock(bool locked)
+    {
+        _externalInputLocked = locked;
+        if (locked)
+        {
+            _moveInput = Vector2.zero;
+            if (_rb != null) _rb.linearVelocity = Vector2.zero;
+            UpdateAnimator(bodyAnimator, false, _lastBodyDir);
+            UpdateAnimator(headAnimator, false, _lastHeadDir);
+        }
+    }
+
     /// <summary>Tiến độ hồi chiêu Dash từ 0 (vừa lướt) đến 1 (đã hồi xong).</summary>
     public float DashCooldownNormalized => _dashCooldownTimer <= 0f
         ? 1f
@@ -71,6 +88,12 @@ public class PlayerController : MonoBehaviour
     private void Awake()
     {
         _rb = GetComponent<Rigidbody2D>();
+        // Bật nội suy vật lý để chuyển động nhân vật mượt ở mọi tần số quét màn hình và chống giật Camera
+        if (_rb != null && _rb.interpolation == RigidbodyInterpolation2D.None)
+        {
+            _rb.interpolation = RigidbodyInterpolation2D.Interpolate;
+        }
+
         _combat = GetComponent<PlayerCombat>();
         _aim = GetComponent<AimController>();
 
@@ -95,6 +118,11 @@ public class PlayerController : MonoBehaviour
     {
         if (moveAction != null) moveAction.action.Enable();
         if (dashAction != null) dashAction.action.Enable();
+
+        if (CameraController2D.Instance != null && !CameraController2D.Instance.IsPlayingCutscene)
+        {
+            CameraController2D.Instance.SetFollowTarget(transform);
+        }
     }
 
     private void OnDisable()
@@ -111,6 +139,15 @@ public class PlayerController : MonoBehaviour
         }
 
         bool isAttacking = _combat != null && _combat.IsAttacking;
+
+        if (_externalInputLocked)
+        {
+            _moveInput = Vector2.zero;
+            UpdateAnimator(bodyAnimator, false, _lastBodyDir);
+            UpdateAnimator(headAnimator, false, _lastHeadDir);
+            _wasMoving = false;
+            return;
+        }
 
         // Đọc input di chuyển trước để biết đang đứng yên hay đang bấm WASD khi bấm Space
         Vector2 rawMove = moveAction != null ? moveAction.action.ReadValue<Vector2>() : Vector2.zero;
@@ -176,6 +213,12 @@ public class PlayerController : MonoBehaviour
 
     private void FixedUpdate()
     {
+        if (_externalInputLocked && !_isDashing)
+        {
+            _rb.linearVelocity = Vector2.zero;
+            return;
+        }
+
         if (_isDashing)
         {
             float safeDuration = Mathf.Max(0.02f, dashDuration);
@@ -219,7 +262,7 @@ public class PlayerController : MonoBehaviour
     /// </summary>
     public bool TryDash(Vector2 currentMoveInput)
     {
-        if (_isDashing || _dashCooldownTimer > 0f)
+        if (_externalInputLocked || _isDashing || _dashCooldownTimer > 0f)
             return false;
 
         if (_combat != null && _combat.IsAttacking)

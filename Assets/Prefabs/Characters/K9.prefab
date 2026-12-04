@@ -292,7 +292,7 @@ Rigidbody2D:
   m_ExcludeLayers:
     serializedVersion: 2
     m_Bits: 0
-  m_Interpolate: 0
+  m_Interpolate: 1
   m_SleepingMode: 1
   m_CollisionDetection: 0
   m_Constraints: 4
@@ -354,6 +354,13 @@ MonoBehaviour:
   bodyDiagonalMode: 0
   headLookSidewaysOnDiagonalUp: 1
   headLookDownOnDiagonalDown: 1
+  dashAction: {fileID: 0}
+  dashDistance: 2
+  dashDuration: 0.15
+  dashCooldown: 1
+  ghostSpawnInterval: 0.035
+  ghostFadeDuration: 0.25
+  ghostTintColor: {r: 0.65, g: 0.88, b: 1, a: 0.6}
 --- !u!210 &4634318769373663076
 SortingGroup:
   m_ObjectHideFlags: 0
@@ -391,14 +398,26 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 870eb67f876ae724a90747f19f51dc56, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerCombat
+  attackMode: 0
   attackAction: {fileID: 1120369429361536294, guid: 2bcd2660ca9b64942af0de543d8d7100, type: 3}
   bodyAnimator: {fileID: 4242938573337327264}
   headAnimator: {fileID: 5650237841939409647}
   windupDelay: 0.15
+  attackCooldown: 0.7
   hitboxSize: {x: 1.3, y: 0.8}
   hitboxOffset: 0.8
+  projectilePrefab: {fileID: 0}
+  projectileSpeed: 8
+  projectileRange: 6
+  projectileSpawnOffset: 0.5
   hitLayers:
     serializedVersion: 2
     m_Bits: 256
   baseDamage: 10
-  attackCooldown: 0.7
+  skillIcons:
+  - {fileID: 469013560317947200, guid: 1425556bb18373c44a57e2c971e4df67, type: 3}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  dashIcon: {fileID: 0}
+  skillBar: {fileID: 0}

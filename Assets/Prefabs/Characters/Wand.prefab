@@ -190,7 +190,7 @@ Rigidbody2D:
   m_ExcludeLayers:
     serializedVersion: 2
     m_Bits: 0
-  m_Interpolate: 0
+  m_Interpolate: 1
   m_SleepingMode: 1
   m_CollisionDetection: 0
   m_Constraints: 4
@@ -252,6 +252,13 @@ MonoBehaviour:
   bodyDiagonalMode: 0
   headLookSidewaysOnDiagonalUp: 1
   headLookDownOnDiagonalDown: 1
+  dashAction: {fileID: 0}
+  dashDistance: 2
+  dashDuration: 0.15
+  dashCooldown: 1
+  ghostSpawnInterval: 0.035
+  ghostFadeDuration: 0.25
+  ghostTintColor: {r: 0.65, g: 0.88, b: 1, a: 0.6}
 --- !u!114 &5699086383533528185
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -292,6 +299,13 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 256
   baseDamage: 10
+  skillIcons:
+  - {fileID: -8480054252564781331, guid: b84e0af7dd8ba194f933c9349b107a0b, type: 3}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  dashIcon: {fileID: 0}
+  skillBar: {fileID: 0}
 --- !u!1 &7381988353537977376
 GameObject:
   m_ObjectHideFlags: 0

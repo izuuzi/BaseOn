@@ -61,7 +61,14 @@ public class PlayerCombat : MonoBehaviour
     private static readonly int MoveYHash  = Animator.StringToHash("MoveY");
 
     // ── Private state ────────────────────────────────────────────
-    [Header("UI Skill Bar (Tùy chọn)")]
+    [Header("UI Skill Icons (Riêng cho từng nhân vật)")]
+    [Tooltip("Danh sách 4 icon kỹ năng (ô 1..4) của nhân vật này. Ô nào để trống trên UI sẽ trống.")]
+    [SerializeField] private Sprite[] skillIcons = new Sprite[4];
+
+    [Tooltip("Icon Dash riêng (nếu để trống sẽ dùng icon Dash chung trên SkillBarUI).")]
+    [SerializeField] private Sprite dashIcon = null;
+
+    [Header("UI Skill Bar (Tự động kết nối)")]
     [SerializeField] private SkillBarUI skillBar = null;
 
     private AimController _aim;
@@ -72,6 +79,17 @@ public class PlayerCombat : MonoBehaviour
 
     /// <summary>True khi nhân vật đang trong thời gian thực hiện đòn đánh.</summary>
     public bool IsAttacking => _isAttacking;
+
+    /// <summary>Icon Dash riêng của nhân vật (hoặc null nếu dùng icon chung).</summary>
+    public Sprite DashIcon => dashIcon;
+
+    /// <summary>Lấy icon kỹ năng tại ô chỉ định (0..3).</summary>
+    public Sprite GetSkillIcon(int slotIndex)
+    {
+        if (skillIcons == null || slotIndex < 0 || slotIndex >= skillIcons.Length)
+            return null;
+        return skillIcons[slotIndex];
+    }
 
     /// <summary>Tiến độ hồi chiêu từ 0 (vừa đánh) đến 1 (đã hồi xong).</summary>
     public float CooldownNormalized => _cooldownTimer <= 0f
@@ -88,16 +106,21 @@ public class PlayerCombat : MonoBehaviour
     {
         _aim = GetComponent<AimController>();
         _playerController = GetComponent<PlayerController>();
-        if (skillBar == null)
-        {
-            skillBar = Object.FindAnyObjectByType<SkillBarUI>();
-        }
     }
 
     private void OnEnable()
     {
         if (attackAction != null)
             attackAction.action.Enable();
+
+        if (skillBar == null)
+        {
+            skillBar = Object.FindAnyObjectByType<SkillBarUI>();
+        }
+        if (skillBar != null)
+        {
+            skillBar.BindToCharacter(_playerController, this);
+        }
     }
 
     private void OnDisable()
@@ -112,7 +135,10 @@ public class PlayerCombat : MonoBehaviour
         if (_cooldownTimer > 0f)
             _cooldownTimer -= Time.deltaTime;
 
-        // Nhận input (bỏ qua nếu đang click chuột lên các ô UI hoặc đang chọn ô skill trống)
+        // Nhận input (bỏ qua nếu đang chiếu Cutscene, click lên UI hoặc đang chọn ô skill trống)
+        if (_playerController != null && _playerController.IsInputLocked)
+            return;
+
         if (attackAction != null && attackAction.action.WasPressedThisFrame())
         {
             if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())
@@ -192,13 +218,20 @@ public class PlayerCombat : MonoBehaviour
         Vector2 origin = (Vector2)transform.position + dir * hitboxOffset;
         Collider2D[] hits = Physics2D.OverlapBoxAll(origin, hitboxSize, 0f, hitLayers);
 
+        bool hitAny = false;
         foreach (Collider2D col in hits)
         {
             IDamageable target = col.GetComponent<IDamageable>();
             if (target != null)
             {
                 target.TakeDamage(baseDamage, dir);
+                hitAny = true;
             }
+        }
+
+        if (hitAny && CameraController2D.Instance != null)
+        {
+            CameraController2D.Instance.TriggerShake(0.07f, 0.08f);
         }
     }
 

@@ -2,13 +2,14 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 
 /// <summary>
-/// Quản lý khay 4 ô kỹ năng (chọn bằng phím 1/2/3/4 hoặc click chuột) + 1 ô Dash cố định bên phải.
+/// Quản lý khay 4 ô kỹ năng dùng chung cho mọi nhân vật + 1 ô Dash cố định bên phải:
+/// - Tự động nhận diện nhân vật đang hoạt động (K9, Wand...) và nạp đúng bộ icon của nhân vật đó.
 /// - Mặc định chọn ô số 1 (index = 0), 3 ô còn lại ở trạng thái none.
 /// - Ô Dash luôn ở trạng thái none, không thể chọn nhưng vẫn hiển thị hồi chiêu khi bấm Space.
 /// </summary>
 public class SkillBarUI : MonoBehaviour
 {
-    [Header("Player Links (Tự tìm nếu để trống)")]
+    [Header("Player Links (Tự tìm nhân vật đang Active)")]
     [SerializeField] private PlayerController playerController = null;
     [SerializeField] private PlayerCombat playerCombat = null;
 
@@ -18,6 +19,10 @@ public class SkillBarUI : MonoBehaviour
 
     [Tooltip("Ô Dash nằm ngay bên phải khay skill (không chọn được, luôn ở trạng thái none)")]
     [SerializeField] private SkillSlotUI dashSlot = null;
+
+    [Header("Shared Icons")]
+    [Tooltip("Icon Dash dùng chung mặc định nếu nhân vật không cấu hình icon Dash riêng")]
+    [SerializeField] private Sprite defaultDashIcon = null;
 
     [Header("Default State")]
     [SerializeField] private int defaultSelectedIndex = 0;
@@ -29,8 +34,6 @@ public class SkillBarUI : MonoBehaviour
 
     private void Awake()
     {
-        ResolvePlayerReferences();
-
         for (int i = 0; i < skillSlots.Length; i++)
         {
             if (skillSlots[i] != null)
@@ -43,20 +46,56 @@ public class SkillBarUI : MonoBehaviour
         {
             dashSlot.Initialize(-1, null);
             dashSlot.SetSelected(false);
+            if (defaultDashIcon != null && !dashSlot.HasSkill)
+            {
+                dashSlot.SetSkillArt(defaultDashIcon);
+            }
         }
 
         SelectSlot(defaultSelectedIndex);
     }
 
+    private void Start()
+    {
+        EnsureActiveCharacterBound();
+    }
+
     private void Update()
     {
-        if (playerController == null || playerCombat == null)
-        {
-            ResolvePlayerReferences();
-        }
-
+        EnsureActiveCharacterBound();
         HandleNumberKeySelection();
         UpdateCooldownVisuals();
+    }
+
+    /// <summary>
+    /// Kết nối thanh Skill Bar dùng chung này với một nhân vật cụ thể và nạp toàn bộ icon kỹ năng của nhân vật đó.
+    /// </summary>
+    public void BindToCharacter(PlayerController pc, PlayerCombat combat)
+    {
+        playerController = pc;
+        playerCombat = combat;
+
+        if (playerCombat != null)
+        {
+            playerCombat.SetSkillBar(this);
+
+            for (int i = 0; i < skillSlots.Length; i++)
+            {
+                if (skillSlots[i] != null)
+                {
+                    skillSlots[i].SetSkillArt(playerCombat.GetSkillIcon(i));
+                }
+            }
+
+            if (dashSlot != null)
+            {
+                Sprite dashSprite = playerCombat.DashIcon != null ? playerCombat.DashIcon : defaultDashIcon;
+                if (dashSprite != null)
+                {
+                    dashSlot.SetSkillArt(dashSprite);
+                }
+            }
+        }
     }
 
     /// <summary>
@@ -108,19 +147,16 @@ public class SkillBarUI : MonoBehaviour
 
     private void UpdateCooldownVisuals()
     {
-        // Cập nhật cooldown cho các ô kỹ năng (hiện tại ô 1 là đòn Slash của K9)
         float combatProgress = playerCombat != null ? playerCombat.CooldownNormalized : 1f;
         for (int i = 0; i < skillSlots.Length; i++)
         {
             SkillSlotUI slot = skillSlots[i];
             if (slot == null || !slot.HasSkill) continue;
 
-            // Ô 0 liên kết với đòn đánh chính trong PlayerCombat
             float progress = (i == 0) ? combatProgress : 1f;
             slot.SetCooldownProgress(progress);
         }
 
-        // Cập nhật cooldown cho ô Dash (1 giây)
         if (dashSlot != null && dashSlot.HasSkill)
         {
             float dashProgress = playerController != null ? playerController.DashCooldownNormalized : 1f;
@@ -128,23 +164,20 @@ public class SkillBarUI : MonoBehaviour
         }
     }
 
-    private void ResolvePlayerReferences()
+    private void EnsureActiveCharacterBound()
     {
-        if (playerController == null)
+        bool currentValid = playerController != null
+            && playerController.gameObject.activeInHierarchy
+            && playerCombat != null
+            && playerCombat.gameObject.activeInHierarchy;
+
+        if (currentValid) return;
+
+        PlayerController activePc = Object.FindAnyObjectByType<PlayerController>();
+        if (activePc != null)
         {
-            playerController = Object.FindAnyObjectByType<PlayerController>();
-        }
-        if (playerCombat == null && playerController != null)
-        {
-            playerCombat = playerController.GetComponent<PlayerCombat>();
-        }
-        if (playerCombat == null)
-        {
-            playerCombat = Object.FindAnyObjectByType<PlayerCombat>();
-        }
-        if (playerCombat != null)
-        {
-            playerCombat.SetSkillBar(this);
+            PlayerCombat activeCombat = activePc.GetComponent<PlayerCombat>();
+            BindToCharacter(activePc, activeCombat);
         }
     }
 }

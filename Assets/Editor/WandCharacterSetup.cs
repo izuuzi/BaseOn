@@ -123,6 +123,15 @@ namespace BaseOn.Editor.WandSetup
                 {
                     combatSo.FindProperty("hitLayers").intValue = 1 << enemyLayer;
                 }
+
+                Sprite wandSkill1Art = FindFirstSprite("Assets/Sprites/UI/Characters/Wand/wand_skill1_fireball.png", "skill1_wand_art_0");
+                if (wandSkill1Art != null)
+                {
+                    SerializedProperty iconsProp = combatSo.FindProperty("skillIcons");
+                    iconsProp.arraySize = 4;
+                    iconsProp.GetArrayElementAtIndex(0).objectReferenceValue = wandSkill1Art;
+                }
+
                 combatSo.ApplyModifiedPropertiesWithoutUndo();
 
                 GameObject savedPrefab = PrefabUtility.SaveAsPrefabAsset(root, wandPrefabPath);
