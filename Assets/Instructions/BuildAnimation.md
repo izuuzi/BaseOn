@@ -30,7 +30,7 @@ Mục tiêu chính là tự động hóa quá trình tạo `AnimationClip` cho c
 ### 3.1. Chế độ `Merged`
 
 Dùng cho nhân vật chỉ có 1 lớp sprite duy nhất (không tách đầu và thân):
-- **Đầu vào:** quét các file `.png` nằm trực tiếp trong `Sprites Folder` (ví dụ `Assets/Sprites/K9/*.png`) hoặc nhập thủ công.
+- **Đầu vào:** quét các file `.png` nằm trực tiếp trong `Sprites Folder` (ví dụ `Assets/Sprites/Characters/K9/*.png`) hoặc nhập thủ công.
 - **Đầu ra:** xuất thẳng các file `.anim` vào `Output Folder` (ví dụ `Assets/Animations/K9/`):
   - `Assets/Animations/K9/K9_Slash_Up.anim`
   - `Assets/Animations/K9/K9_Slash_Down.anim`
@@ -40,7 +40,7 @@ Dùng cho nhân vật chỉ có 1 lớp sprite duy nhất (không tách đầu v
 ### 3.2. Chế độ `SplitBodyAndHead`
 
 Dùng cho nhân vật tách 2 lớp **Body** và **Head**:
-- **Đầu vào:** tự động quét và ghép cặp theo tên file trong 2 thư mục con `Body/` và `Head/` của `Sprites Folder` (ví dụ `Assets/Sprites/K9/Body/slash_128.png` và `Assets/Sprites/K9/Head/slash_128.png`).
+- **Đầu vào:** tự động quét và ghép cặp theo tên file trong 2 thư mục con `Body/` và `Head/` của `Sprites Folder` (ví dụ `Assets/Sprites/Characters/K9/Body/slash_128.png` và `Assets/Sprites/Characters/K9/Head/slash_128.png`).
 - **Đầu ra:** tự động tạo 2 thư mục con `Body/` và `Head/` bên trong `Output Folder` và xuất clip theo đúng chuẩn:
   ```text
   Assets/Animations/<CharacterName>/

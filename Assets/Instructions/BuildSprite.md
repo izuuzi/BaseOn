@@ -20,7 +20,7 @@ Mục tiêu là tự động hóa việc chuyển đổi bộ tài nguyên phân
   - `BuildSpriteProcessor.cs`: xử lý quét thư mục, cắt frame, ghép layer (Merged hoặc tách Body/Head) và slice sprite.
   - `BuildSpriteWindow.cs`: giao diện `EditorWindow` chính.
   - `DualLayerCharacterSetup.cs`: tool thiết lập nhân vật 2 lớp `Body` & `Head` (`Idle` & `Walk`).
-- Thư mục đích mặc định là `Assets/Sprites/<TênNhânVật>` (ví dụ: `Assets/Sprites/K9`). Nếu chưa có `Assets/Sprites` hoặc thư mục con theo tên nhân vật thì tool tự động tạo.
+- Thư mục đích mặc định là `Assets/Sprites/Characters/<TênNhânVật>` (ví dụ: `Assets/Sprites/Characters/K9`). Nếu chưa có thư mục đích hoặc thư mục con theo tên nhân vật thì tool tự động tạo.
 - Cách mở tool:
   - Qua thanh menu Unity: `Tools/LPC/Build Sprite` (mở cửa sổ `EditorWindow`).
   - Qua thanh menu Unity: `Tools/LPC/Setup Body & Head (Idle & Walk)` (mở cửa sổ thiết lập nhanh nhân vật 2 lớp Body/Head).
@@ -58,16 +58,16 @@ Tool chỉ xử lý các file `.png` nằm trong các thư mục con của `stan
 
 ### 3.2. Đầu ra (Output)
 
-Lưu vào `Assets/Sprites/<TênNhânVật>/` (ví dụ `Assets/Sprites/K9/`):
+Lưu vào `Assets/Sprites/Characters/<TênNhânVật>/` (ví dụ `Assets/Sprites/Characters/K9/`):
 
 - **Chế độ Sprite Sheet theo animation (khuyến nghị):**
-  - `Assets/Sprites/K9/<animation>.png` (hoặc chia thư mục `standard/` và `custom/` nếu bật tùy chọn giữ cấu trúc).
+  - `Assets/Sprites/Characters/K9/<animation>.png` (hoặc chia thư mục `standard/` và `custom/` nếu bật tùy chọn giữ cấu trúc).
   - Mỗi file `.png` chứa đầy đủ các hướng (hàng) và các frame hợp lệ (cột) đã được ghép tất cả layer, đồng thời được slice sẵn thành nhiều `Sprite` con trong `.meta`.
 - **Chế độ tách từng frame lẻ (tùy chọn):**
-  - `Assets/Sprites/K9/<animation>/<animation>_<dir>_<index>.png` (ví dụ: `walk_down_0.png`).
+  - `Assets/Sprites/Characters/K9/<animation>/<animation>_<dir>_<index>.png` (ví dụ: `walk_down_0.png`).
   - Phù hợp khi cần chỉnh sửa thủ công từng frame hoặc dùng với pipeline khác.
 - **Chế độ tách lớp Body & Head (`Layer Split Mode = SplitBodyAndHead`):**
-  - Tự động tách các layer phần thân/trang bị/vũ khí vào `Assets/Sprites/<TênNhânVật>/Body/<animation>.png` và các layer phần đầu/tóc/mũ/mắt/tai/râu vào `Assets/Sprites/<TênNhânVật>/Head/<animation>.png`.
+  - Tự động tách các layer phần thân/trang bị/vũ khí vào `Assets/Sprites/Characters/<TênNhânVật>/Body/<animation>.png` và các layer phần đầu/tóc/mũ/mắt/tai/râu vào `Assets/Sprites/Characters/<TênNhânVật>/Head/<animation>.png`.
   - Giúp điều khiển hướng nhìn của đầu và thân độc lập trong runtime.
 
 ---
@@ -78,7 +78,7 @@ Cửa sổ `Build Sprite` gồm các thành phần chính:
 
 1. **Nguồn & Đích:**
    - `Source Folder`: chọn thư mục nhân vật (`DefaultAsset` kéo thả hoặc nút `Browse...`, ví dụ `Assets/LPC/K9`).
-   - `Output Folder`: mặc định tự suy ra `Assets/Sprites/<TênThưMụcNguồn>`, cho phép chỉnh sửa thủ công.
+   - `Output Folder`: mặc định tự suy ra `Assets/Sprites/Characters/<TênThưMụcNguồn>`, cho phép chỉnh sửa thủ công.
 2. **Tùy chọn cắt & ghép:**
    - `Output Mode`: `SpriteSheetPerAnimation` (ghép thành 1 sheet/animation) hoặc `IndividualFramePngs` (xuất từng frame riêng).
    - `Layer Split Mode`: `Merged` (ghép toàn bộ layer thành 1 ảnh) hoặc `SplitBodyAndHead` (tách riêng nhóm Body và nhóm Head vào 2 thư mục con `Body/` và `Head/`).

@@ -15,16 +15,17 @@ Tài liệu tổng hợp các lỗi/vấn đề đã phát hiện trong quá tr�
 | 5 | `2026-11-27 03:22` | Lỗi compile `CS1644` (`default` literal) trong `PlayerCombat.cs` | Đã xử lý |
 | 6 | `2026-11-27 05:43` | Đổi tùy chọn trong `Build Sprite` làm reset toàn bộ dấu tick | Đã ghi nhận |
 | 7 | `2026-11-27 05:58` | Thiếu tham chiếu `System.dll` khi compile check `BuildAnimationProcessor` | Đã xử lý |
-| 8 | `2026-11-27 23:07` | `Player` bị gắn trùng 2 lần `PlayerCombat` và `AimController` | Cần sửa trong Scene |
-| 9 | `2026-11-27 23:07` | Đòn đánh `Slash` không trúng `dummy_0` | Cần sửa trong Scene |
-| 10 | `2026-11-27 23:34` | `Player` bị cản lại khi chạm vào `dummy_0` | Cần chỉnh Collider/Matrix |
-| 11 | `2026-11-27 23:37` | `EnemyProjectile × EnemyProjectile` còn bật va chạm | Cần bỏ tick trong Physics2D |
-| 12 | `2026-11-27 23:42` | Y-sorting chưa hoạt động (`Transparency Sort Mode = Default`) | Cần chỉnh `Renderer2D.asset` |
+| 8 | `2026-11-27 23:07` | `Player` bị gắn trùng 2 lần `PlayerCombat` và `AimController` | Đã xử lý |
+| 9 | `2026-11-27 23:07` | Đòn đánh `Slash` không trúng `dummy_0` | Đã xử lý |
+| 10 | `2026-11-27 23:34` | `Player` bị cản lại khi chạm vào `dummy_0` | Đã xử lý |
+| 11 | `2026-11-27 23:37` | `EnemyProjectile × EnemyProjectile` còn bật va chạm | Đã xử lý |
+| 12 | `2026-11-27 23:42` | Y-sorting chưa hoạt động (`Transparency Sort Mode = Default`) | Đã xử lý |
 | 13 | `2026-11-27 23:47` | Hoạt ảnh `Slash` và vùng gây sát thương lệch hướng nhau | Đã xử lý |
 | 14 | `2026-11-27 23:53` | `Player` vẫn di chuyển được khi đang thực hiện động tác `Slash` | Đã xử lý |
 | 15 | `2026-11-28 03:07` | Hướng xoay của `Fireball` bị lệch `90°` so với đường bay | Đã xử lý |
 | 16 | `2026-11-28 03:24` | `Fireball.prefab` bị Missing Animator/Animation & anim chạy chậm | Đã xử lý |
-| 17 | `2026-11-28 04:16` | `Wand` ở trạng thái `Idle` đứng im không có động tác thở | Đã hướng dẫn xử lý |
+| 17 | `2026-11-28 04:16` | `Wand` ở trạng thái `Idle` đứng im không có động tác thở | Đã xử lý |
+| 18 | `2026-12-03 21:48` | Khung `Frame` của ô Skill UI che khuất hình `Art` bên trong | Đã xử lý |
 
 ---
 
@@ -38,7 +39,7 @@ Tài liệu tổng hợp các lỗi/vấn đề đã phát hiện trong quá tr�
 ### 2. Di chuyển chéo xuống-phải (`S + D`) thân quay `Down` thay vì `Right`
 - **Thời gian:** `2026-11-27` (trước `03:18`)
 - **Nguyên nhân:** Trong `2D Simple Directional Blend Tree`, các node được xếp theo thứ tự `Left` → `Down` → `Right`. Khi vector nhập chéo `(0.71, -0.71)` cho trọng số bằng nhau, Unity ưu tiên node đứng trước (`Down`).
-- **Cách khắc phục:** Thêm `SnapCardinal()` và chế độ `BodyDiagonalMode.UpOnDiagonalUp_SidewaysOnDiagonalDown` trong [`PlayerController.cs`](file:///d:/Game/BaseOn/Assets/Scripts/PlayerController.cs) để khóa hướng thân về ngang (`Left`/`Right`) khi đi chéo xuống.
+- **Cách khắc phục:** Thêm `SnapCardinal()` và chế độ `BodyDiagonalMode.UpOnDiagonalUp_SidewaysOnDiagonalDown` trong [`PlayerController.cs`](file:///d:/Game/BaseOn/Assets/Scripts/Player/PlayerController.cs) để khóa hướng thân về ngang (`Left`/`Right`) khi đi chéo xuống.
 
 ### 3. PPU của sprite `Body`/`Head` bị đặt `64` thay vì chuẩn `32`
 - **Thời gian:** `2026-11-27` (trước `03:18`)
@@ -53,7 +54,7 @@ Tài liệu tổng hợp các lỗi/vấn đề đã phát hiện trong quá tr�
 ### 5. Lỗi compile `CS1644` (`default` literal) trong `PlayerCombat.cs`
 - **Thời gian:** `2026-11-27 03:22`
 - **Nguyên nhân:** Khai báo `[SerializeField] private LayerMask hitLayers = default;` sử dụng cú pháp C# 7.1, không tương thích khi kiểm tra bằng trình biên dịch Mono C# 7.0 mặc định.
-- **Cách khắc phục:** Đổi thành `= new LayerMask();` trong [`PlayerCombat.cs`](file:///d:/Game/BaseOn/Assets/Scripts/PlayerCombat.cs#L36).
+- **Cách khắc phục:** Đổi thành `= new LayerMask();` trong [`PlayerCombat.cs`](file:///d:/Game/BaseOn/Assets/Scripts/Player/PlayerCombat.cs).
 
 ### 6. Đổi tùy chọn trong `Build Sprite` làm reset toàn bộ dấu tick
 - **Thời gian:** `2026-11-27 05:43`
@@ -95,24 +96,29 @@ Tài liệu tổng hợp các lỗi/vấn đề đã phát hiện trong quá tr�
 ### 13. Hoạt ảnh `Slash` và vùng gây sát thương lệch hướng nhau
 - **Thời gian:** `2026-11-27 23:47`
 - **Nguyên nhân:** `PlayerController.Update()` ghi đè `MoveX`/`MoveY` trên cả `bodyAnimator` và `headAnimator` mỗi frame bằng `_lastBodyDir`/`_lastHeadDir`, làm mất hướng chuột vừa được `PlayerCombat` set khi bắt đầu chém.
-- **Cách khắc phục:** Thêm `PlayerCombat.IsAttacking` và `PlayerController.SetFacingDirection()` trong [`PlayerCombat.cs`](file:///d:/Game/BaseOn/Assets/Scripts/PlayerCombat.cs) và [`PlayerController.cs`](file:///d:/Game/BaseOn/Assets/Scripts/PlayerController.cs); khi `IsAttacking == true`, `PlayerController` không ghi đè `MoveX`/`MoveY`.
+- **Cách khắc phục:** Thêm `PlayerCombat.IsAttacking` và `PlayerController.SetFacingDirection()` trong [`PlayerCombat.cs`](file:///d:/Game/BaseOn/Assets/Scripts/Player/PlayerCombat.cs) và [`PlayerController.cs`](file:///d:/Game/BaseOn/Assets/Scripts/Player/PlayerController.cs); khi `IsAttacking == true`, `PlayerController` không ghi đè `MoveX`/`MoveY`.
 
 ### 14. `Player` vẫn di chuyển được trong lúc đang thực hiện động tác `Slash`
 - **Thời gian:** `2026-11-27 23:53`
 - **Nguyên nhân:** `PlayerController` vẫn đọc `moveAction` và gán `linearVelocity` cho `Rigidbody2D` trong khi đang tấn công.
-- **Cách khắc phục:** Thêm `lockMovementWhileAttacking = true` trong [`PlayerController.cs`](file:///d:/Game/BaseOn/Assets/Scripts/PlayerController.cs); khi `IsAttacking == true`, đưa `_moveInput` và `_rb.linearVelocity` về `Vector2.zero` đến khi chém xong.
+- **Cách khắc phục:** Thêm `lockMovementWhileAttacking = true` trong [`PlayerController.cs`](file:///d:/Game/BaseOn/Assets/Scripts/Player/PlayerController.cs); khi `IsAttacking == true`, đưa `_moveInput` và `_rb.linearVelocity` về `Vector2.zero` đến khi chém xong.
 
 ### 15. Hướng xoay của `Fireball` bị lệch `90°` so với đường bay
 - **Thời gian:** `2026-11-28 03:07`
-- **Nguyên nhân:** Sprite gốc trong [`fireball.png`](file:///d:/Game/BaseOn/Assets/Sprites/Wand/fireball.png) được vẽ theo chiều dọc (đầu tròn hướng lên trên `+Y`, đuôi lửa hướng xuống dưới), trong khi `Projectile.ApplyRotation()` mặc định coi hướng gốc là sang phải (`+X`).
-- **Cách khắc phục:** Đặt `rotationOffsetDegrees = -90f` trong [`Fireball.prefab`](file:///d:/Game/BaseOn/Assets/Prefabs/Fireball.prefab#L206) và [`WandCharacterSetup.cs`](file:///d:/Game/BaseOn/Assets/Editor/WandCharacterSetup.cs#L213).
+- **Nguyên nhân:** Sprite gốc trong [`fireball.png`](file:///d:/Game/BaseOn/Assets/Sprites/Characters/Wand/fireball.png) được vẽ theo chiều dọc (đầu tròn hướng lên trên `+Y`, đuôi lửa hướng xuống dưới), trong khi `Projectile.ApplyRotation()` mặc định coi hướng gốc là sang phải (`+X`).
+- **Cách khắc phục:** Đặt `rotationOffsetDegrees = -90f` trong [`Fireball.prefab`](file:///d:/Game/BaseOn/Assets/Prefabs/Projectiles/Fireball.prefab) và [`WandCharacterSetup.cs`](file:///d:/Game/BaseOn/Assets/Editor/WandCharacterSetup.cs).
 
 ### 16. `Fireball.prefab` bị Missing Animator/Animation & anim bay quá chậm
 - **Thời gian:** `2026-11-28 03:24`
 - **Nguyên nhân:** Trong [`WandCharacterSetup.cs`](file:///d:/Game/BaseOn/Assets/Editor/WandCharacterSetup.cs), `AssetDatabase.DeleteAsset` xóa `.controller` cũ và tạo mới nhưng không gọi `AssetDatabase.SaveAssets()` trước khi lưu `Fireball.prefab`, khiến Prefab bị Missing reference; đồng thời `m_Speed = 1` (`10 FPS`) chậm hơn thời gian bay `0.75s` (6 đơn vị / tốc độ 8).
-- **Cách khắc phục:** Bổ sung `AssetDatabase.SaveAssets()` ngay sau khi tạo `Wand_Fireball_Animator.controller`, gắn lại controller cho `Fireball.prefab`, và tăng `Speed` của state `Fireball` lên `3` trong [`Wand_Fireball_Animator.controller`](file:///d:/Game/BaseOn/Assets/Animations/Wand/Wand_Fireball_Animator.controller#L33).
+- **Cách khắc phục:** Bổ sung `AssetDatabase.SaveAssets()` ngay sau khi tạo `Wand_Fireball_Animator.controller`, gắn lại controller cho `Fireball.prefab`, và tăng `Speed` của state `Fireball` lên `3` trong [`Wand_Fireball_Animator.controller`](file:///d:/Game/BaseOn/Assets/Animations/Wand/Skill1/Wand_Fireball_Animator.controller).
 
 ### 17. `Wand` ở trạng thái `Idle` đứng im không có động tác thở
 - **Thời gian:** `2026-11-28 04:16`
-- **Nguyên nhân:** Lúc chạy `WandCharacterSetup.cs`, thư mục `Assets/Sprites/Wand/Body/` và `Head/` chưa có `idle.png` nên tool tạo tạm 8 clip `Wand_*_Idle_*` chỉ có 1 frame tĩnh (`walk_{dir}_0`).
+- **Nguyên nhân:** Lúc chạy `WandCharacterSetup.cs`, thư mục `Assets/Sprites/Characters/Wand/Body/` và `Head/` chưa có `idle.png` nên tool tạo tạm 8 clip `Wand_*_Idle_*` chỉ có 1 frame tĩnh (`walk_{dir}_0`).
 - **Cách khắc phục:** Xuất `Assets/LPC/Wand/standard/idle` bằng `Build Sprite` (`SplitBodyAndHead`, `PPU = 32`), sau đó dùng `Build Animation` xuất đè 8 clip `Wand_Body_Idle_*` và `Wand_Head_Idle_*` (4 FPS, Loop = true).
+
+### 18. Khung `Frame` của ô Skill UI che khuất hình `Art` bên trong
+- **Thời gian:** `2026-12-03 21:48`
+- **Nguyên nhân:** Trong Unity UI (`Canvas`), đối tượng con tạo sau (nằm dưới trong Hierarchy) sẽ vẽ đè lên đối tượng tạo trước. Lòng giữa của sprite `frame_none.png` / `frame_selected.png` là nền trắng đặc không trong suốt, nên khi `Frame` nằm sau `ArtFill` thì phần nền trắng che mất icon kỹ năng.
+- **Cách khắc phục:** Đảo thứ tự khởi tạo trong [`SkillBarUISetup.cs`](file:///d:/Game/BaseOn/Assets/Editor/SkillBarUISetup.cs): tạo `Frame` đầu tiên (lớp dưới cùng làm nền) → `ArtDim` → `ArtFill` (lớp trên cùng).
