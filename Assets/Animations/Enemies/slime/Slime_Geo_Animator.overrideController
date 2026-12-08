@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!221 &22100000
+AnimatorOverrideController:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Slime_Geo_Animator
+  m_Controller: {fileID: 9100000, guid: 7d900b165a1954f46a4c9b076eb9bec7, type: 2}
+  m_Clips:
+  - m_OriginalClip: {fileID: 7400000, guid: cfcccc0ca5022494e8c5a05799eabb00, type: 2}
+    m_OverrideClip: {fileID: 7400000, guid: f2f648c82ff379d4993e208883cfeceb, type: 2}
+  - m_OriginalClip: {fileID: 7400000, guid: 0bd58a79345762146bc51bb222725b73, type: 2}
+    m_OverrideClip: {fileID: 7400000, guid: d36d62cef2353604faa2c0a6abaf7d67, type: 2}
+  - m_OriginalClip: {fileID: 7400000, guid: 98bbda7e886d0b845af6b67e6f91e3d9, type: 2}
+    m_OverrideClip: {fileID: 7400000, guid: 8175f129d6b4bee4e9695aa6bb171820, type: 2}
+  - m_OriginalClip: {fileID: 7400000, guid: d89c278239fa9854b9b73cb18be9b643, type: 2}
+    m_OverrideClip: {fileID: 7400000, guid: 67dfadd13102ad641945c5620f04a5d7, type: 2}
+  - m_OriginalClip: {fileID: 7400000, guid: 5b539402fcb426443b5ad8db59a9d6d5, type: 2}
+    m_OverrideClip: {fileID: 7400000, guid: 7145aadf2fdc9f24bba9cc142699101f, type: 2}

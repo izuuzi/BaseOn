@@ -1,8 +1,9 @@
 using UnityEngine;
 
 /// <summary>
-/// Đạn bay theo đường thẳng (dùng cho Fireball của Wand và các kỹ năng bắn thẳng).
-/// Tự hủy khi bay đủ tầm bắn tối đa (maxRange), hoặc khi va chạm mục tiêu / vật cản.
+/// Đạn bay theo đường thẳng (dùng cho Fireball, FireArrow của Wand và các kỹ năng bắn thẳng).
+/// Hỗ trợ cả bay đều tốc độ cố định lẫn bay chậm ở giai đoạn đầu rồi tăng tốc dần ở các đơn vị sau.
+/// Tự hủy khi bay đủ tầm bắn tối đa (maxRange), hoặc phát nổ (Boom) rồi hủy khi va chạm mục tiêu / vật cản.
 /// Yêu cầu: Collider2D (Is Trigger = true) + Rigidbody2D (Kinematic, Gravity Scale = 0).
 /// </summary>
 [RequireComponent(typeof(Collider2D))]
@@ -15,9 +16,25 @@ public class Projectile : MonoBehaviour
     [SerializeField] private LayerMask hitLayers = new LayerMask();
     [SerializeField] private LayerMask obstacleLayers = new LayerMask();
 
+    [Header("Distance Acceleration (Bay chậm đầu -> nhanh dần sau)")]
+    [Tooltip("Bật để đạn bay chậm ở slowPhaseDistance đơn vị đầu rồi tăng tốc dần lên maxSpeed")]
+    [SerializeField] private bool useAcceleration = false;
+
+    [Tooltip("Tốc độ bay chậm ở giai đoạn đầu (units/giây)")]
+    [SerializeField] private float initialSpeed = 2.5f;
+
+    [Tooltip("Tốc độ tối đa đạt được ở các đơn vị sau (units/giây)")]
+    [SerializeField] private float maxSpeed = 18f;
+
+    [Tooltip("Quãng đường đầu bay chậm (mặc định 1 đơn vị)")]
+    [SerializeField] private float slowPhaseDistance = 1f;
+
+    [Tooltip("Độ dốc gia tốc sau mốc bay chậm (< 1: bứt tốc mạnh ngay sau đơn vị 1; 1: tăng tuyến tính)")]
+    [SerializeField] private float accelerationExponent = 0.8f;
+
     [Header("Visual Rotation")]
     [SerializeField] private bool rotateToDirection = true;
-    [Tooltip("Góc bù (độ) nếu sprite mặc định không hướng sang phải (vd: -90 nếu hướng lên, 180 nếu hướng trái)")]
+    [Tooltip("Góc bù (độ) nếu sprite mặc định không hướng sang phải (vd: -90 nếu hướng lên, 0 nếu hướng phải)")]
     [SerializeField] private float rotationOffsetDegrees = 0f;
 
     [Header("Impact Animation")]
@@ -42,12 +59,17 @@ public class Projectile : MonoBehaviour
 
     /// <summary>
     /// Khởi tạo thông số bay cho viên đạn ngay sau khi Instantiate.
+    /// Nếu viên đạn bật useAcceleration, moveSpeed truyền vào sẽ đóng vai trò tốc độ tối đa (maxSpeed).
     /// </summary>
     public void Initialize(Vector2 direction, float damageAmount, float moveSpeed, float range, LayerMask targetLayers)
     {
         _direction = direction.sqrMagnitude > 0.0001f ? direction.normalized : Vector2.right;
         damage = damageAmount;
         speed = Mathf.Max(0.1f, moveSpeed);
+        if (useAcceleration && moveSpeed > initialSpeed)
+        {
+            maxSpeed = moveSpeed;
+        }
         maxRange = Mathf.Max(0.1f, range);
         if (targetLayers.value != 0)
         {
@@ -68,7 +90,8 @@ public class Projectile : MonoBehaviour
     {
         if (_hasHit) return;
 
-        float step = speed * Time.deltaTime;
+        float currentSpeed = EvaluateCurrentSpeed();
+        float step = currentSpeed * Time.deltaTime;
         float remaining = maxRange - _traveledDistance;
         if (step >= remaining)
         {
@@ -79,6 +102,31 @@ public class Projectile : MonoBehaviour
 
         transform.position += (Vector3)(_direction * step);
         _traveledDistance += step;
+    }
+
+    private float EvaluateCurrentSpeed()
+    {
+        if (!useAcceleration)
+        {
+            return Mathf.Max(0.1f, speed);
+        }
+
+        float safeInitial = Mathf.Max(0.1f, initialSpeed);
+        float safeMax = Mathf.Max(safeInitial, maxSpeed);
+        float slowDist = Mathf.Clamp(slowPhaseDistance, 0f, maxRange);
+
+        // Trong 1 đơn vị đầu: bay chậm ổn định (nhích nhẹ 15% cuối đơn vị 1 để chuyển pha mượt)
+        if (_traveledDistance <= slowDist)
+        {
+            float slowRatio = slowDist > 0.001f ? Mathf.Clamp01(_traveledDistance / slowDist) : 1f;
+            return Mathf.Lerp(safeInitial, safeInitial * 1.15f, slowRatio * slowRatio);
+        }
+
+        // Các đơn vị sau (từ đơn vị 1 đến maxRange): bay nhanh dần liên tục lên maxSpeed
+        float accelSpan = Mathf.Max(0.01f, maxRange - slowDist);
+        float t = Mathf.Clamp01((_traveledDistance - slowDist) / accelSpan);
+        float curvedT = Mathf.Pow(t, Mathf.Max(0.1f, accelerationExponent));
+        return Mathf.Lerp(safeInitial * 1.15f, safeMax, curvedT);
     }
 
     private void OnTriggerEnter2D(Collider2D other)
@@ -98,6 +146,10 @@ public class Projectile : MonoBehaviour
         if ((hitLayers.value & otherMask) != 0)
         {
             IDamageable target = other.GetComponent<IDamageable>();
+            if (target == null)
+            {
+                target = other.GetComponentInParent<IDamageable>();
+            }
             if (target != null)
             {
                 target.TakeDamage(damage, _direction);

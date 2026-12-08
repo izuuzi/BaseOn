@@ -130,6 +130,7 @@ GameObject:
   - component: {fileID: 4523708619712880237}
   - component: {fileID: 5699086383533528185}
   - component: {fileID: 8035019305040288855}
+  - component: {fileID: 4532068061218060653}
   m_Layer: 7
   m_Name: Wand
   m_TagString: Player
@@ -299,13 +300,49 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 256
   baseDamage: 10
+  hasSkill2: 1
+  skill2Mode: 1
+  skill2Cooldown: 3.5
+  skill2TriggerName: Strike
+  skill2ActionDuration: 1.08
+  skill2FirstHitDelay: 0.25
+  skill2SecondHitDelay: 0.5
+  skill2AoESize: {x: 1.8, y: 1.4}
+  skill2AoEOffset: 0.9
+  skill2DamagePerHit: 12
+  castStartTriggerName: CastStart
+  castReleaseTriggerName: CastRelease
+  castReleaseClipDuration: 0.33333334
+  castReleaseFirePointNormalized: 0.5
+  skill2CastTime: 1.2
+  skill2ProjectilePrefab: {fileID: 5839877223737481391, guid: b2c50004a1114b229c33000000000004, type: 3}
+  skill2ProjectileMaxSpeed: 18
+  skill2ProjectileRange: 8
+  skill2ProjectileSpawnOffset: 0.55
+  skill2ProjectileDamage: 18
   skillIcons:
   - {fileID: -8480054252564781331, guid: b84e0af7dd8ba194f933c9349b107a0b, type: 3}
-  - {fileID: 0}
+  - {fileID: -4857396330041947145, guid: a1cbb538f857aca40b48ac6bc5c073b6, type: 3}
   - {fileID: 0}
   - {fileID: 0}
   dashIcon: {fileID: 0}
   skillBar: {fileID: 0}
+--- !u!114 &4532068061218060653
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6341410889209269076}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4b86b9a9a7fc77c43a63ec2ec69fc2f8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerHealth
+  maxHp: 100
+  autoRefillOnZeroInPrototype: 1
+  hitFlashColor: {r: 1, g: 0.35, b: 0.35, a: 1}
+  hitFlashDuration: 0.12
 --- !u!1 &7381988353537977376
 GameObject:
   m_ObjectHideFlags: 0

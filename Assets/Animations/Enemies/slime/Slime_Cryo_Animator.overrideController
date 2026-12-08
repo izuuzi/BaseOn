@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!221 &22100000
+AnimatorOverrideController:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Slime_Cryo_Animator
+  m_Controller: {fileID: 9100000, guid: 7d900b165a1954f46a4c9b076eb9bec7, type: 2}
+  m_Clips:
+  - m_OriginalClip: {fileID: 7400000, guid: cfcccc0ca5022494e8c5a05799eabb00, type: 2}
+    m_OverrideClip: {fileID: 7400000, guid: ad95d2c3ebe7a894cb25923abbf34d9b, type: 2}
+  - m_OriginalClip: {fileID: 7400000, guid: 0bd58a79345762146bc51bb222725b73, type: 2}
+    m_OverrideClip: {fileID: 7400000, guid: 1376d72b80e51dc4abfe3591df1c9df3, type: 2}
+  - m_OriginalClip: {fileID: 7400000, guid: 98bbda7e886d0b845af6b67e6f91e3d9, type: 2}
+    m_OverrideClip: {fileID: 7400000, guid: 42c30a73f0e6b0e42bcf34ce124b5b3b, type: 2}
+  - m_OriginalClip: {fileID: 7400000, guid: d89c278239fa9854b9b73cb18be9b643, type: 2}
+    m_OverrideClip: {fileID: 7400000, guid: 07e79e44f178ce74f974c0956b1bcede, type: 2}
+  - m_OriginalClip: {fileID: 7400000, guid: 5b539402fcb426443b5ad8db59a9d6d5, type: 2}
+    m_OverrideClip: {fileID: 7400000, guid: 1aca98e9d6238334bbc87ce85c29d66a, type: 2}

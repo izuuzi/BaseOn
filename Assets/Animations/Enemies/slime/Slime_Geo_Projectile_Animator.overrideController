@@ -1,0 +1,15 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!221 &22100000
+AnimatorOverrideController:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Slime_Geo_Projectile_Animator
+  m_Controller: {fileID: 9100000, guid: f997facfbdda0b54cadc39b0084f94af, type: 2}
+  m_Clips:
+  - m_OriginalClip: {fileID: 7400000, guid: 15f9f797f3c1b374dbcc1861fa9e0081, type: 2}
+    m_OverrideClip: {fileID: 7400000, guid: dc846eca89272044e870005577cbf7a7, type: 2}
+  - m_OriginalClip: {fileID: 7400000, guid: 978b47ccc7139a243a6da5c795f46373, type: 2}
+    m_OverrideClip: {fileID: 7400000, guid: eb899de96f58b5d42b9cb4cf1c7f1327, type: 2}

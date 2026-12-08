@@ -25,7 +25,9 @@ namespace BaseOn.Editor.UISetup
         private const string FrameSelectedPath = "Assets/Sprites/UI/SkillFrame/frame_selected.png";
         private const string CommonDashArtPath = "Assets/Sprites/UI/Common/dash.png";
         private const string K9Skill1ArtPath = "Assets/Sprites/UI/Characters/K9/k9_skill1_slash.png";
+        private const string K9Skill2ArtPath = "Assets/Sprites/UI/Characters/K9/K9_skill2_strike.png";
         private const string WandSkill1ArtPath = "Assets/Sprites/UI/Characters/Wand/wand_skill1_fireball.png";
+        private const string WandSkill2ArtPath = "Assets/Sprites/UI/Characters/Wand/wand_skill2_firearrow.png";
 
         private const string K9PrefabPath = "Assets/Prefabs/Characters/K9.prefab";
         private const string WandPrefabPath = "Assets/Prefabs/Characters/Wand.prefab";
@@ -39,7 +41,9 @@ namespace BaseOn.Editor.UISetup
             Sprite frameSelected = LoadFirstSprite(FrameSelectedPath);
             Sprite dashArt = LoadFirstSprite(CommonDashArtPath);
             Sprite k9Skill1Art = LoadFirstSprite(K9Skill1ArtPath);
+            Sprite k9Skill2Art = LoadFirstSprite(K9Skill2ArtPath);
             Sprite wandSkill1Art = LoadFirstSprite(WandSkill1ArtPath);
+            Sprite wandSkill2Art = LoadFirstSprite(WandSkill2ArtPath);
 
             if (frameNone == null || frameSelected == null)
             {
@@ -51,8 +55,8 @@ namespace BaseOn.Editor.UISetup
             }
 
             // 1. Gán sẵn bộ icon riêng lên Prefab K9 và Wand
-            AssignIconsToCharacterPrefab(K9PrefabPath, k9Skill1Art);
-            AssignIconsToCharacterPrefab(WandPrefabPath, wandSkill1Art);
+            AssignIconsToCharacterPrefab(K9PrefabPath, k9Skill1Art, k9Skill2Art);
+            AssignIconsToCharacterPrefab(WandPrefabPath, wandSkill1Art, wandSkill2Art);
 
             EnsureEventSystem();
             EnsureFolder(HudPrefabFolder);
@@ -104,8 +108,8 @@ namespace BaseOn.Editor.UISetup
                 Sprite activeSkill1 = activeCombat.GetSkillIcon(0);
                 if (activeSkill1 == null)
                 {
-                    activeSkill1 = activePc != null && activePc.name.ToLowerInvariant().Contains("wand") ? wandSkill1Art : k9Skill1Art;
-                    AssignSkill1IconToComponent(activeCombat, activeSkill1);
+                    bool isWand = activePc != null && activePc.name.ToLowerInvariant().Contains("wand");
+                    AssignSkillIconsToComponent(activeCombat, isWand ? wandSkill1Art : k9Skill1Art, isWand ? wandSkill2Art : k9Skill2Art);
                 }
 
                 skillBar.BindToCharacter(activePc, activeCombat);
@@ -286,16 +290,16 @@ namespace BaseOn.Editor.UISetup
             return slotUi;
         }
 
-        private static void AssignIconsToCharacterPrefab(string prefabPath, Sprite skill1Sprite)
+        private static void AssignIconsToCharacterPrefab(string prefabPath, Sprite skill1Sprite, Sprite skill2Sprite)
         {
-            if (skill1Sprite == null) return;
+            if (skill1Sprite == null && skill2Sprite == null) return;
             GameObject prefabAsset = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
             if (prefabAsset == null) return;
 
             PlayerCombat combat = prefabAsset.GetComponent<PlayerCombat>();
             if (combat != null)
             {
-                AssignSkill1IconToComponent(combat, skill1Sprite);
+                AssignSkillIconsToComponent(combat, skill1Sprite, skill2Sprite);
             }
 
             PlayerController pc = prefabAsset.GetComponent<PlayerController>();
@@ -309,18 +313,18 @@ namespace BaseOn.Editor.UISetup
             PrefabUtility.SavePrefabAsset(prefabAsset);
         }
 
-        private static void AssignSkill1IconToComponent(PlayerCombat combat, Sprite skill1Sprite)
+        private static void AssignSkillIconsToComponent(PlayerCombat combat, Sprite skill1Sprite, Sprite skill2Sprite)
         {
             var so = new SerializedObject(combat);
             SerializedProperty arr = so.FindProperty("skillIcons");
             arr.arraySize = 4;
-            arr.GetArrayElementAtIndex(0).objectReferenceValue = skill1Sprite;
-            for (int i = 1; i < 4; i++)
+            if (skill1Sprite != null)
             {
-                if (arr.GetArrayElementAtIndex(i).objectReferenceValue == null)
-                {
-                    arr.GetArrayElementAtIndex(i).objectReferenceValue = null;
-                }
+                arr.GetArrayElementAtIndex(0).objectReferenceValue = skill1Sprite;
+            }
+            if (skill2Sprite != null)
+            {
+                arr.GetArrayElementAtIndex(1).objectReferenceValue = skill2Sprite;
             }
             so.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(combat);

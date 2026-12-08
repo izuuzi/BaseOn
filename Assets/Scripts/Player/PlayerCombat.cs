@@ -1,16 +1,18 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 
 /// <summary>
-/// Xử lý combat của Player (hỗ trợ cả cận chiến Melee lẫn bắn đạn RangedProjectile như Wand).
-/// - Đọc Input Action "Player/Attack"
-/// - Trigger animation tấn công trên Body &amp; Head animator
-/// - Sau windup delay: quét OverlapBox (Melee) hoặc spawn Projectile bay thẳng (Ranged)
-/// - Cooldown = thời lượng animation
+/// Xử lý combat của Player (hỗ trợ cận chiến Melee, bắn đạn RangedProjectile và kỹ năng theo từng ô trên Skill Bar).
+/// - Đọc Input Action "Player/Attack" và kích hoạt đúng ô kỹ năng đang chọn trên SkillBarUI
+/// - Quản lý thời gian hồi chiêu độc lập cho từng ô kỹ năng (Slot 1..4)
+/// - Hỗ trợ Skill 2 đa chế độ:
+///   + DoubleMeleeAoE (K9 Strike): chém 2 lần liên tiếp về phía trước, gây sát thương phạm vi (AoE) 2 lần
+///   + CastProjectile (Wand FireArrow): đứng vận chiêu 3 giai đoạn (Enter -> Idle -> Release) khớp đúng castTime (>= 1s) rồi bắn đạn
 ///
-/// Thiết kế: tách Input → Logic để dễ chuyển sang Online (Rpc) sau này.
+/// Thiết kế: tách Input -> TryUseSkill(slotIndex) để dễ chuyển sang Online (Rpc) sau này.
 /// </summary>
 [RequireComponent(typeof(AimController))]
 public class PlayerCombat : MonoBehaviour
@@ -21,8 +23,17 @@ public class PlayerCombat : MonoBehaviour
         RangedProjectile = 1
     }
 
+    public enum Skill2Mode
+    {
+        DoubleMeleeAoE = 0,
+        CastProjectile = 1
+    }
+
+    private const int MaxSkillSlots = 4;
+    private const float MinCastTimeSeconds = 1f;
+
     // ── Inspector ────────────────────────────────────────────────
-    [Header("Mode &amp; Input")]
+    [Header("Mode & Input")]
     [SerializeField] private AttackMode attackMode = AttackMode.Melee;
     [SerializeField] private InputActionReference attackAction = null;
 
@@ -30,30 +41,87 @@ public class PlayerCombat : MonoBehaviour
     [SerializeField] private Animator bodyAnimator = null;
     [SerializeField] private Animator headAnimator = null;
 
-    [Header("Timing")]
+    [Header("Skill 1 - Timing")]
     [Tooltip("Độ trễ từ lúc bắt đầu animation đến lúc đòn đánh / đạn kích hoạt (giây)")]
     [SerializeField] private float windupDelay = 0.15f;
 
-    [Tooltip("Thời gian cooldown sau mỗi đòn (giây). Nên khớp với thời lượng animation.")]
+    [Tooltip("Thời gian cooldown sau mỗi đòn Skill 1 (giây).")]
     [SerializeField] private float attackCooldown = 0.5f;
 
-    [Header("Melee Hitbox")]
+    [Header("Skill 1 - Melee Hitbox")]
     [Tooltip("Kích thước hitbox cận chiến (world units)")]
     [SerializeField] private Vector2 hitboxSize = new Vector2(1.0f, 0.8f);
 
     [Tooltip("Khoảng cách từ Player center đến tâm hitbox theo hướng nhắm")]
     [SerializeField] private float hitboxOffset = 0.7f;
 
-    [Header("Ranged / Projectile (Wand)")]
+    [Header("Skill 1 - Ranged / Projectile (Wand)")]
     [SerializeField] private Projectile projectilePrefab = null;
     [SerializeField] private float projectileSpeed = 8f;
     [SerializeField] private float projectileRange = 6f;
     [SerializeField] private float projectileSpawnOffset = 0.5f;
 
-    [Header("Target &amp; Damage")]
+    [Header("Target & Damage")]
     [Tooltip("LayerMask các đối tượng có thể bị hit (vd: Enemy)")]
     [SerializeField] private LayerMask hitLayers = new LayerMask();
     [SerializeField] private float baseDamage = 10f;
+
+    [Header("Skill 2 - General")]
+    [Tooltip("Bật nếu nhân vật sở hữu Kỹ năng số 2")]
+    [SerializeField] private bool hasSkill2 = false;
+
+    [Tooltip("Chế độ Kỹ năng số 2: DoubleMeleeAoE (K9 chém đôi) hoặc CastProjectile (Wand đứng vận chiêu bắn đạn)")]
+    [SerializeField] private Skill2Mode skill2Mode = Skill2Mode.DoubleMeleeAoE;
+
+    [Tooltip("Thời gian hồi chiêu của Kỹ năng số 2 (giây)")]
+    [SerializeField] private float skill2Cooldown = 4f;
+
+    [Header("Skill 2 - Double AoE Strike (K9)")]
+    [Tooltip("Tên Trigger trên Body/Head Animator cho chiêu chém đôi")]
+    [SerializeField] private string skill2TriggerName = "Strike";
+
+    [Tooltip("Thời lượng khóa di chuyển/đòn đánh theo animation của Kỹ năng số 2 cận chiến (giây)")]
+    [SerializeField] private float skill2ActionDuration = 1.08f;
+
+    [Tooltip("Độ trễ từ lúc bắt đầu tung chiêu đến nhát chém phạm vi thứ 1 (giây)")]
+    [SerializeField] private float skill2FirstHitDelay = 0.25f;
+
+    [Tooltip("Khoảng thời gian từ nhát chém thứ 1 đến nhát chém phạm vi thứ 2 (giây)")]
+    [SerializeField] private float skill2SecondHitDelay = 0.50f;
+
+    [Tooltip("Kích thước vùng sát thương phạm vi (AoE) phía trước của Kỹ năng số 2 (world units)")]
+    [SerializeField] private Vector2 skill2AoESize = new Vector2(1.8f, 1.4f);
+
+    [Tooltip("Khoảng cách từ tâm nhân vật đến tâm vùng AoE phía trước")]
+    [SerializeField] private float skill2AoEOffset = 0.9f;
+
+    [Tooltip("Sát thương gây ra ở MỖI nhát chém của Kỹ năng số 2 (tổng 2 nhát chém)")]
+    [SerializeField] private float skill2DamagePerHit = 12f;
+
+    [Header("Common Cast State (Enter -> Idle -> Release)")]
+    [Tooltip("Trigger bắt đầu vận chiêu (vào CastEnter, hết Enter tự chuyển qua CastIdle)")]
+    [SerializeField] private string castStartTriggerName = "CastStart";
+
+    [Tooltip("Trigger xả chiêu khi gần hết cast time (chuyển từ CastIdle sang CastRelease)")]
+    [SerializeField] private string castReleaseTriggerName = "CastRelease";
+
+    [Tooltip("Thời lượng clip CastRelease (4 frame @ 12 FPS = 0.3333s) để canh thời điểm thoát CastIdle vừa khít castTime")]
+    [SerializeField] private float castReleaseClipDuration = 0.33333334f;
+
+    [Tooltip("Tỉ lệ thời điểm phóng đạn trong giai đoạn CastRelease (0.5 = giữa clip Release khi tia sáng bùng ra ở đầu trượng)")]
+    [Range(0f, 1f)]
+    [SerializeField] private float castReleaseFirePointNormalized = 0.5f;
+
+    [Header("Skill 2 - Cast Projectile (Wand FireArrow)")]
+    [Tooltip("Tổng thời gian đứng vận chiêu (Enter + Idle + Release), tối thiểu 1 giây")]
+    [Min(1f)]
+    [SerializeField] private float skill2CastTime = 1.2f;
+
+    [SerializeField] private Projectile skill2ProjectilePrefab = null;
+    [SerializeField] private float skill2ProjectileMaxSpeed = 18f;
+    [SerializeField] private float skill2ProjectileRange = 8f;
+    [SerializeField] private float skill2ProjectileSpawnOffset = 0.55f;
+    [SerializeField] private float skill2ProjectileDamage = 18f;
 
     // ── Animator hashes ─────────────────────────────────────────
     private static readonly int AttackHash = Animator.StringToHash("Attack");
@@ -63,7 +131,7 @@ public class PlayerCombat : MonoBehaviour
     // ── Private state ────────────────────────────────────────────
     [Header("UI Skill Icons (Riêng cho từng nhân vật)")]
     [Tooltip("Danh sách 4 icon kỹ năng (ô 1..4) của nhân vật này. Ô nào để trống trên UI sẽ trống.")]
-    [SerializeField] private Sprite[] skillIcons = new Sprite[4];
+    [SerializeField] private Sprite[] skillIcons = new Sprite[MaxSkillSlots];
 
     [Tooltip("Icon Dash riêng (nếu để trống sẽ dùng icon Dash chung trên SkillBarUI).")]
     [SerializeField] private Sprite dashIcon = null;
@@ -73,11 +141,12 @@ public class PlayerCombat : MonoBehaviour
 
     private AimController _aim;
     private PlayerController _playerController;
-    private float _cooldownTimer;
-    private float _totalCooldown = 0.5f;
+    private readonly float[] _slotCooldownTimers = new float[MaxSkillSlots];
+    private readonly float[] _slotTotalCooldowns = new float[] { 0.5f, 4f, 1f, 1f };
+    private readonly HashSet<IDamageable> _hitTargetsBuffer = new HashSet<IDamageable>();
     private bool _isAttacking;
 
-    /// <summary>True khi nhân vật đang trong thời gian thực hiện đòn đánh.</summary>
+    /// <summary>True khi nhân vật đang trong thời gian vung đòn hoặc đứng vận chiêu (Cast).</summary>
     public bool IsAttacking => _isAttacking;
 
     /// <summary>Icon Dash riêng của nhân vật (hoặc null nếu dùng icon chung).</summary>
@@ -91,10 +160,20 @@ public class PlayerCombat : MonoBehaviour
         return skillIcons[slotIndex];
     }
 
-    /// <summary>Tiến độ hồi chiêu từ 0 (vừa đánh) đến 1 (đã hồi xong).</summary>
-    public float CooldownNormalized => _cooldownTimer <= 0f
-        ? 1f
-        : 1f - Mathf.Clamp01(_cooldownTimer / Mathf.Max(0.001f, _totalCooldown));
+    /// <summary>Tiến độ hồi chiêu của ô kỹ năng chỉ định (0 = vừa dùng, 1 = đã hồi xong).</summary>
+    public float GetSlotCooldownNormalized(int slotIndex)
+    {
+        if (slotIndex < 0 || slotIndex >= _slotCooldownTimers.Length)
+            return 1f;
+
+        if (_slotCooldownTimers[slotIndex] <= 0f)
+            return 1f;
+
+        return 1f - Mathf.Clamp01(_slotCooldownTimers[slotIndex] / Mathf.Max(0.001f, _slotTotalCooldowns[slotIndex]));
+    }
+
+    /// <summary>Tiến độ hồi chiêu của Skill 1 (tương thích ngược).</summary>
+    public float CooldownNormalized => GetSlotCooldownNormalized(0);
 
     public void SetSkillBar(SkillBarUI bar)
     {
@@ -127,13 +206,20 @@ public class PlayerCombat : MonoBehaviour
     {
         if (attackAction != null)
             attackAction.action.Disable();
+
+        _isAttacking = false;
     }
 
     private void Update()
     {
-        // Đếm cooldown
-        if (_cooldownTimer > 0f)
-            _cooldownTimer -= Time.deltaTime;
+        // Đếm ngược thời gian hồi chiêu độc lập cho cả 4 ô kỹ năng
+        for (int i = 0; i < _slotCooldownTimers.Length; i++)
+        {
+            if (_slotCooldownTimers[i] > 0f)
+            {
+                _slotCooldownTimers[i] -= Time.deltaTime;
+            }
+        }
 
         // Nhận input (bỏ qua nếu đang chiếu Cutscene, click lên UI hoặc đang chọn ô skill trống)
         if (_playerController != null && _playerController.IsInputLocked)
@@ -147,19 +233,36 @@ public class PlayerCombat : MonoBehaviour
             if (skillBar != null && !skillBar.CanActivateSelectedSkill())
                 return;
 
-            TryAttack();
+            int selectedSlot = skillBar != null ? skillBar.SelectedSlotIndex : 0;
+            TryUseSkill(selectedSlot);
         }
     }
 
     // ── Public (dễ gọi từ Online Rpc sau này) ───────────────────
 
     /// <summary>
-    /// Thử thực hiện một đòn tấn công.
-    /// Trả về true nếu thành công, false nếu đang cooldown hoặc đang attack.
+    /// Kích hoạt kỹ năng tương ứng với ô đang chọn (0..3).
+    /// </summary>
+    public bool TryUseSkill(int slotIndex)
+    {
+        switch (slotIndex)
+        {
+            case 0:
+                return TryAttack();
+            case 1:
+                return TrySkill2();
+            default:
+                return false;
+        }
+    }
+
+    /// <summary>
+    /// Thử thực hiện đòn tấn công cơ bản (Ô kỹ năng số 1 - index 0).
+    /// Trả về true nếu thành công, false nếu đang hồi chiêu hoặc đang vung đòn/vận chiêu.
     /// </summary>
     public bool TryAttack()
     {
-        if (_isAttacking || _cooldownTimer > 0f)
+        if (_isAttacking || _slotCooldownTimers[0] > 0f)
             return false;
 
         if (_playerController != null && _playerController.IsDashing)
@@ -169,16 +272,36 @@ public class PlayerCombat : MonoBehaviour
         return true;
     }
 
+    /// <summary>
+    /// Thử thực hiện Kỹ năng số 2 (Ô kỹ năng số 2 - index 1: K9 Strike hoặc Wand FireArrow Cast).
+    /// </summary>
+    public bool TrySkill2()
+    {
+        if (!hasSkill2 || _isAttacking || _slotCooldownTimers[1] > 0f)
+            return false;
+
+        if (_playerController != null && _playerController.IsDashing)
+            return false;
+
+        if (skill2Mode == Skill2Mode.CastProjectile)
+        {
+            StartCoroutine(Skill2CastProjectileRoutine(_aim.AimDirection));
+        }
+        else
+        {
+            StartCoroutine(Skill2StrikeRoutine(_aim.AimDirection));
+        }
+        return true;
+    }
+
     // ── Internal ─────────────────────────────────────────────────
 
     private IEnumerator AttackRoutine(Vector2 aimDir)
     {
         _isAttacking = true;
-        _totalCooldown = Mathf.Max(0.01f, attackCooldown);
-        _cooldownTimer = _totalCooldown;
+        _slotTotalCooldowns[0] = Mathf.Max(0.01f, attackCooldown);
+        _slotCooldownTimers[0] = _slotTotalCooldowns[0];
 
-        // --- Cập nhật MoveX/MoveY trên animator theo hướng nhắm ---
-        // để BlendTree chọn đúng clip slash_{dir} và đồng bộ hướng quay của PlayerController
         Vector2 snapped = SnapToCardinal(aimDir);
         if (_playerController != null)
         {
@@ -186,66 +309,207 @@ public class PlayerCombat : MonoBehaviour
         }
         SetAnimatorDirection(snapped);
 
-        // --- Trigger animation ---
         if (bodyAnimator != null) bodyAnimator.SetTrigger(AttackHash);
         if (headAnimator != null) headAnimator.SetTrigger(AttackHash);
 
-        // --- Windup delay ---
         yield return new WaitForSeconds(windupDelay);
 
-        // --- Thực thi đòn đánh theo chế độ ---
-        Vector2 dir = aimDir.normalized;
+        Vector2 dir = aimDir.sqrMagnitude > 0.0001f ? aimDir.normalized : snapped;
         if (attackMode == AttackMode.RangedProjectile)
         {
-            SpawnProjectile(dir);
+            SpawnCustomProjectile(projectilePrefab, dir, projectileSpawnOffset, baseDamage, projectileSpeed, projectileRange);
         }
         else
         {
-            PerformMeleeHitbox(dir);
+            PerformMeleeHitbox(dir, hitboxOffset, hitboxSize, baseDamage, 0.07f, 0.08f);
         }
 
-        // --- Chờ hết cooldown rồi mới cho attack lại ---
-        float remainingCooldown = Mathf.Max(0f, attackCooldown - windupDelay);
-        if (remainingCooldown > 0f)
+        float remainingAction = Mathf.Max(0f, attackCooldown - windupDelay);
+        if (remainingAction > 0f)
         {
-            yield return new WaitForSeconds(remainingCooldown);
+            yield return new WaitForSeconds(remainingAction);
         }
         _isAttacking = false;
     }
 
-    private void PerformMeleeHitbox(Vector2 dir)
+    private IEnumerator Skill2StrikeRoutine(Vector2 aimDir)
     {
-        Vector2 origin = (Vector2)transform.position + dir * hitboxOffset;
-        Collider2D[] hits = Physics2D.OverlapBoxAll(origin, hitboxSize, 0f, hitLayers);
+        _isAttacking = true;
+        _slotTotalCooldowns[1] = Mathf.Max(0.01f, skill2Cooldown);
+        _slotCooldownTimers[1] = _slotTotalCooldowns[1];
 
+        Vector2 snapped = SnapToCardinal(aimDir);
+        if (_playerController != null)
+        {
+            _playerController.SetFacingDirection(snapped);
+        }
+        SetAnimatorDirection(snapped);
+
+        if (!string.IsNullOrEmpty(skill2TriggerName))
+        {
+            int strikeHash = Animator.StringToHash(skill2TriggerName);
+            if (bodyAnimator != null) bodyAnimator.SetTrigger(strikeHash);
+            if (headAnimator != null) headAnimator.SetTrigger(strikeHash);
+        }
+
+        Vector2 dir = aimDir.sqrMagnitude > 0.0001f ? aimDir.normalized : snapped;
+
+        // Nhát chém phạm vi thứ 1
+        float firstDelay = Mathf.Max(0f, skill2FirstHitDelay);
+        if (firstDelay > 0f)
+        {
+            yield return new WaitForSeconds(firstDelay);
+        }
+        PerformMeleeHitbox(dir, skill2AoEOffset, skill2AoESize, skill2DamagePerHit, 0.08f, 0.09f);
+
+        // Nhát chém phạm vi thứ 2
+        float secondDelay = Mathf.Max(0f, skill2SecondHitDelay);
+        if (secondDelay > 0f)
+        {
+            yield return new WaitForSeconds(secondDelay);
+        }
+        PerformMeleeHitbox(dir, skill2AoEOffset, skill2AoESize, skill2DamagePerHit, 0.09f, 0.10f);
+
+        // Giải phóng khóa di chuyển ngay khi hết animation (~1.08s), không khóa suốt 4s hồi chiêu
+        float remainingAction = Mathf.Max(0f, skill2ActionDuration - firstDelay - secondDelay);
+        if (remainingAction > 0f)
+        {
+            yield return new WaitForSeconds(remainingAction);
+        }
+        _isAttacking = false;
+    }
+
+    /// <summary>
+    /// Chu trình đứng vận chiêu 3 giai đoạn dùng chung (Enter -> Idle -> Release):
+    /// - Đường bay và hướng vận chiêu được khóa cứng ngay tại thời điểm kích hoạt kỹ năng.
+    /// - Tổng thời gian 3 trạng thái kéo dài đúng bằng totalCastTime (tối thiểu 1 giây).
+    /// - Bắt đầu: kích hoạt CastStart -> chạy hết các frame của Enter rồi tự sang Idle lặp.
+    /// - Khi thời gian còn lại bằng đúng thời lượng clip Release: kích hoạt CastRelease và phóng đạn theo đường bay đã khóa.
+    /// </summary>
+    private IEnumerator Skill2CastProjectileRoutine(Vector2 initialAimDir)
+    {
+        _isAttacking = true;
+        float totalCastTime = Mathf.Max(MinCastTimeSeconds, skill2CastTime);
+        _slotTotalCooldowns[1] = Mathf.Max(totalCastTime, skill2Cooldown);
+        _slotCooldownTimers[1] = _slotTotalCooldowns[1];
+
+        // Khóa cứng đường bay và hướng quay mặt ngay tại thời điểm bấm kích hoạt
+        Vector2 lockedFacing = SnapToCardinal(initialAimDir);
+        Vector2 lockedTrajectory = initialAimDir.sqrMagnitude > 0.0001f
+            ? initialAimDir.normalized
+            : lockedFacing;
+
+        if (_playerController != null)
+        {
+            _playerController.SetFacingDirection(lockedFacing);
+        }
+        SetAnimatorDirection(lockedFacing);
+
+        if (!string.IsNullOrEmpty(castReleaseTriggerName))
+        {
+            int resetReleaseHash = Animator.StringToHash(castReleaseTriggerName);
+            if (bodyAnimator != null) bodyAnimator.ResetTrigger(resetReleaseHash);
+            if (headAnimator != null) headAnimator.ResetTrigger(resetReleaseHash);
+        }
+
+        if (!string.IsNullOrEmpty(castStartTriggerName))
+        {
+            int castStartHash = Animator.StringToHash(castStartTriggerName);
+            if (bodyAnimator != null) bodyAnimator.SetTrigger(castStartHash);
+            if (headAnimator != null) headAnimator.SetTrigger(castStartHash);
+        }
+
+        float releaseDuration = Mathf.Clamp(castReleaseClipDuration, 0.05f, totalCastTime);
+        float channelBeforeRelease = Mathf.Max(0f, totalCastTime - releaseDuration);
+
+        // Giữ nguyên hướng đã khóa trong suốt giai đoạn Enter -> Idle
+        if (channelBeforeRelease > 0f)
+        {
+            yield return new WaitForSeconds(channelBeforeRelease);
+        }
+
+        // Chuyển sang giai đoạn Release vừa khít phần cuối của castTime
+        if (!string.IsNullOrEmpty(castReleaseTriggerName))
+        {
+            int castReleaseHash = Animator.StringToHash(castReleaseTriggerName);
+            if (bodyAnimator != null) bodyAnimator.SetTrigger(castReleaseHash);
+            if (headAnimator != null) headAnimator.SetTrigger(castReleaseHash);
+        }
+
+        float fireDelayInRelease = releaseDuration * Mathf.Clamp01(castReleaseFirePointNormalized);
+        if (fireDelayInRelease > 0f)
+        {
+            yield return new WaitForSeconds(fireDelayInRelease);
+        }
+
+        SpawnCustomProjectile(
+            skill2ProjectilePrefab,
+            lockedTrajectory,
+            skill2ProjectileSpawnOffset,
+            skill2ProjectileDamage,
+            skill2ProjectileMaxSpeed,
+            skill2ProjectileRange);
+
+        float remainingRelease = Mathf.Max(0f, releaseDuration - fireDelayInRelease);
+        if (remainingRelease > 0f)
+        {
+            yield return new WaitForSeconds(remainingRelease);
+        }
+
+        _isAttacking = false;
+    }
+
+    private void PerformMeleeHitbox(
+        Vector2 dir,
+        float offset,
+        Vector2 boxSize,
+        float damage,
+        float shakeDuration,
+        float shakeMagnitude)
+    {
+        Vector2 origin = (Vector2)transform.position + dir * offset;
+        Collider2D[] hits = Physics2D.OverlapBoxAll(origin, boxSize, 0f, hitLayers);
+
+        _hitTargetsBuffer.Clear();
         bool hitAny = false;
         foreach (Collider2D col in hits)
         {
             IDamageable target = col.GetComponent<IDamageable>();
-            if (target != null)
+            if (target == null)
             {
-                target.TakeDamage(baseDamage, dir);
+                target = col.GetComponentInParent<IDamageable>();
+            }
+
+            if (target != null && _hitTargetsBuffer.Add(target))
+            {
+                target.TakeDamage(damage, dir);
                 hitAny = true;
             }
         }
 
         if (hitAny && CameraController2D.Instance != null)
         {
-            CameraController2D.Instance.TriggerShake(0.07f, 0.08f);
+            CameraController2D.Instance.TriggerShake(shakeDuration, shakeMagnitude);
         }
     }
 
-    private void SpawnProjectile(Vector2 dir)
+    private void SpawnCustomProjectile(
+        Projectile prefab,
+        Vector2 dir,
+        float spawnOffset,
+        float damage,
+        float moveSpeed,
+        float range)
     {
-        if (projectilePrefab == null)
+        if (prefab == null)
         {
-            Debug.LogWarning("[PlayerCombat] Chưa gán Projectile Prefab cho chế độ RangedProjectile.");
+            Debug.LogWarning("[PlayerCombat] Chưa gán Projectile Prefab cho kỹ năng bắn đạn.");
             return;
         }
 
-        Vector2 spawnPos = (Vector2)transform.position + dir * projectileSpawnOffset;
-        Projectile proj = Instantiate(projectilePrefab, spawnPos, Quaternion.identity);
-        proj.Initialize(dir, baseDamage, projectileSpeed, projectileRange, hitLayers);
+        Vector2 spawnPos = (Vector2)transform.position + dir * spawnOffset;
+        Projectile proj = Instantiate(prefab, spawnPos, Quaternion.identity);
+        proj.Initialize(dir, damage, moveSpeed, range, hitLayers);
     }
 
     private void SetAnimatorDirection(Vector2 dir)
@@ -276,21 +540,41 @@ public class PlayerCombat : MonoBehaviour
     // ── Debug Gizmo ──────────────────────────────────────────────
     private void OnDrawGizmosSelected()
     {
-        if (_aim == null) return;
+        Vector2 aimDir = _aim != null ? _aim.AimDirection : Vector2.down;
 
         if (attackMode == AttackMode.RangedProjectile)
         {
             Gizmos.color = new Color(1f, 0.55f, 0.1f, 0.8f);
-            Vector3 start = transform.position + (Vector3)(_aim.AimDirection * projectileSpawnOffset);
-            Vector3 end = start + (Vector3)(_aim.AimDirection * projectileRange);
+            Vector3 start = transform.position + (Vector3)(aimDir * projectileSpawnOffset);
+            Vector3 end = start + (Vector3)(aimDir * projectileRange);
             Gizmos.DrawLine(start, end);
             Gizmos.DrawWireSphere(end, 0.15f);
         }
         else
         {
             Gizmos.color = new Color(1f, 0.3f, 0.3f, 0.5f);
-            Vector2 origin = (Vector2)transform.position + _aim.AimDirection * hitboxOffset;
+            Vector2 origin = (Vector2)transform.position + aimDir * hitboxOffset;
             Gizmos.DrawWireCube(origin, hitboxSize);
+        }
+
+        if (hasSkill2)
+        {
+            if (skill2Mode == Skill2Mode.CastProjectile)
+            {
+                Gizmos.color = new Color(1f, 0.25f, 0.15f, 0.85f);
+                Vector3 start = transform.position + (Vector3)(aimDir * skill2ProjectileSpawnOffset);
+                Vector3 slowMark = start + (Vector3)(aimDir * Mathf.Min(1f, skill2ProjectileRange));
+                Vector3 end = start + (Vector3)(aimDir * skill2ProjectileRange);
+                Gizmos.DrawLine(start, end);
+                Gizmos.DrawWireSphere(slowMark, 0.09f);
+                Gizmos.DrawWireSphere(end, 0.18f);
+            }
+            else
+            {
+                Gizmos.color = new Color(0.2f, 0.85f, 1f, 0.65f);
+                Vector2 aoeOrigin = (Vector2)transform.position + aimDir * skill2AoEOffset;
+                Gizmos.DrawWireCube(aoeOrigin, skill2AoESize);
+            }
         }
     }
 }

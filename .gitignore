@@ -140,3 +140,7 @@ crashlytics-build.properties
 # Raw LPC source layer assets (excluded from repository)
 /[Aa]ssets/LPC/
 /[Aa]ssets/LPC.meta
+
+# Local Plugins folder (excluded from repository)
+/[Aa]ssets/Plugins/
+/[Aa]ssets/Plugins.meta

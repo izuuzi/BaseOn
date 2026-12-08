@@ -245,6 +245,7 @@ GameObject:
   - component: {fileID: 4634318769373663076}
   - component: {fileID: 8341886030838749547}
   - component: {fileID: 1963095184715953863}
+  - component: {fileID: 8226648984044419739}
   m_Layer: 7
   m_Name: K9
   m_TagString: Player
@@ -414,10 +415,46 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 256
   baseDamage: 10
+  hasSkill2: 1
+  skill2Mode: 0
+  skill2Cooldown: 4
+  skill2TriggerName: Strike
+  skill2ActionDuration: 1.08
+  skill2FirstHitDelay: 0.25
+  skill2SecondHitDelay: 0.5
+  skill2AoESize: {x: 1.8, y: 1.4}
+  skill2AoEOffset: 0.9
+  skill2DamagePerHit: 12
+  castStartTriggerName: CastStart
+  castReleaseTriggerName: CastRelease
+  castReleaseClipDuration: 0.33333334
+  castReleaseFirePointNormalized: 0.5
+  skill2CastTime: 1.2
+  skill2ProjectilePrefab: {fileID: 0}
+  skill2ProjectileMaxSpeed: 18
+  skill2ProjectileRange: 8
+  skill2ProjectileSpawnOffset: 0.55
+  skill2ProjectileDamage: 18
   skillIcons:
   - {fileID: 469013560317947200, guid: 1425556bb18373c44a57e2c971e4df67, type: 3}
-  - {fileID: 0}
+  - {fileID: 4044021814907116177, guid: f784e677b415dd046bb2f9b107fb509c, type: 3}
   - {fileID: 0}
   - {fileID: 0}
   dashIcon: {fileID: 0}
   skillBar: {fileID: 0}
+--- !u!114 &8226648984044419739
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5413835875791483138}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4b86b9a9a7fc77c43a63ec2ec69fc2f8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerHealth
+  maxHp: 100
+  autoRefillOnZeroInPrototype: 1
+  hitFlashColor: {r: 1, g: 0.35, b: 0.35, a: 1}
+  hitFlashDuration: 0.12

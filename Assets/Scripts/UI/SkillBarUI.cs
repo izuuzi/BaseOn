@@ -57,7 +57,15 @@ public class SkillBarUI : MonoBehaviour
 
     private void Start()
     {
-        EnsureActiveCharacterBound();
+        if (playerController != null && playerController.gameObject.activeInHierarchy
+            && playerCombat != null && playerCombat.gameObject.activeInHierarchy)
+        {
+            BindToCharacter(playerController, playerCombat);
+        }
+        else
+        {
+            EnsureActiveCharacterBound();
+        }
     }
 
     private void Update()
@@ -147,13 +155,12 @@ public class SkillBarUI : MonoBehaviour
 
     private void UpdateCooldownVisuals()
     {
-        float combatProgress = playerCombat != null ? playerCombat.CooldownNormalized : 1f;
         for (int i = 0; i < skillSlots.Length; i++)
         {
             SkillSlotUI slot = skillSlots[i];
             if (slot == null || !slot.HasSkill) continue;
 
-            float progress = (i == 0) ? combatProgress : 1f;
+            float progress = playerCombat != null ? playerCombat.GetSlotCooldownNormalized(i) : 1f;
             slot.SetCooldownProgress(progress);
         }
 
