@@ -55,6 +55,13 @@ public class SlimeEnemy : MonoBehaviour, IDamageable
     [SerializeField] private float returnMoveSpeed = 2.8f;
     [SerializeField] private Vector2 patrolWaitTimeRange = new Vector2(1.5f, 3.0f);
 
+    [Header("Obstacle Avoidance (Tự tìm đường vòng)")]
+    [SerializeField] private float avoidanceLookAhead = 1.25f;
+    [SerializeField] private float obstacleAvoidWeight = 2.2f;
+    [SerializeField] private float steeringMomentum = 0.25f;
+    [SerializeField] private float steeringTurnSpeed = 12f;
+    [SerializeField] private float stuckCheckDuration = 0.55f;
+
     [Header("Melee Attack (Đánh gần <= 1 đơn vị, CD 2s)")]
     [SerializeField] private float meleeTriggerRadius = 1.0f;
     [SerializeField] private float meleeCooldown = 2.0f;
@@ -90,6 +97,28 @@ public class SlimeEnemy : MonoBehaviour, IDamageable
     private static readonly int AttackRightHash = Animator.StringToHash("AttackRight");
     private static readonly int DieHash         = Animator.StringToHash("Die");
     private static readonly int RespawnHash     = Animator.StringToHash("Respawn");
+
+    private const int SteeringRayCount = 16;
+    private static readonly Vector2[] SteeringDirections = BuildSteeringDirections();
+    private readonly float[] _dangerBuffer = new float[SteeringRayCount];
+
+    private Vector2 _currentMoveDir = Vector2.down;
+    private Vector2 _lastStuckCheckPos;
+    private float _stuckTimer;
+    private float _escapeSideSign;
+    private float _escapeOverrideTimer;
+
+    private static Vector2[] BuildSteeringDirections()
+    {
+        Vector2[] dirs = new Vector2[SteeringRayCount];
+        float stepRad = (Mathf.PI * 2f) / SteeringRayCount;
+        for (int i = 0; i < SteeringRayCount; i++)
+        {
+            float angle = i * stepRad;
+            dirs[i] = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
+        }
+        return dirs;
+    }
 
     private Rigidbody2D _rb;
     private Collider2D _col;
@@ -141,6 +170,7 @@ public class SlimeEnemy : MonoBehaviour, IDamageable
         }
 
         _spawnPosition = transform.position;
+        _lastStuckCheckPos = _spawnPosition;
         _currentHp = maxHp;
         _patrolWaitTimer = Random.Range(0.4f, 1.4f);
     }
@@ -155,6 +185,7 @@ public class SlimeEnemy : MonoBehaviour, IDamageable
 
         if (_meleeCooldownTimer > 0f) _meleeCooldownTimer -= Time.deltaTime;
         if (_rangedCooldownTimer > 0f) _rangedCooldownTimer -= Time.deltaTime;
+        if (_escapeOverrideTimer > 0f) _escapeOverrideTimer -= Time.deltaTime;
 
         switch (_state)
         {
@@ -174,6 +205,7 @@ public class SlimeEnemy : MonoBehaviour, IDamageable
                 UpdateSemiHostileAlert();
                 break;
         }
+        UpdateStuckDetection();
     }
 
     private void FixedUpdate()
@@ -189,7 +221,7 @@ public class SlimeEnemy : MonoBehaviour, IDamageable
         _rb.linearVelocity = _desiredVelocity;
     }
 
-    private void OnCollisionEnter2D(Collision2D collision)
+    /*private void OnCollisionEnter2D(Collision2D collision)
     {
         // Nếu đang đi tuần chạm vật cản thì hủy điểm đến hiện tại để chọn hướng khác
         if (_state == AiState.NeutralPatrol && _hasMoveDestination)
@@ -201,7 +233,7 @@ public class SlimeEnemy : MonoBehaviour, IDamageable
                 _patrolWaitTimer = Random.Range(patrolWaitTimeRange.x, patrolWaitTimeRange.y);
             }
         }
-    }
+    }*/
 
     // ── Nhận sát thương (IDamageable) ────────────────────────────
 
@@ -257,7 +289,7 @@ public class SlimeEnemy : MonoBehaviour, IDamageable
         }
 
         _patrolMoveTimeout -= Time.deltaTime;
-        Vector2 toDest = _moveDestination - (Vector2)transform.position;
+        Vector2 toDest = _moveDestination - GetSelfCenterPoint();
         if (toDest.sqrMagnitude <= 0.0225f || _patrolMoveTimeout <= 0f)
         {
             _hasMoveDestination = false;
@@ -266,7 +298,7 @@ public class SlimeEnemy : MonoBehaviour, IDamageable
             return;
         }
 
-        _desiredVelocity = toDest.normalized * patrolMoveSpeed;
+        _desiredVelocity = ComputeAvoidanceVelocity(toDest.normalized, patrolMoveSpeed);
     }
 
     private void UpdateHostile()
@@ -316,7 +348,8 @@ public class SlimeEnemy : MonoBehaviour, IDamageable
         // 3. Cố áp sát người chơi (dừng nhẹ khi đã chạm sát < 0.75 đơn vị để không đẩy văng vật lý)
         if (distToTarget > 0.75f)
         {
-            _desiredVelocity = (toTarget / Mathf.Max(0.001f, distToTarget)) * chaseMoveSpeed;
+            Vector2 rawDir = toTarget / Mathf.Max(0.001f, distToTarget);
+            _desiredVelocity = ComputeAvoidanceVelocity(rawDir, chaseMoveSpeed);
         }
         else
         {
@@ -336,7 +369,7 @@ public class SlimeEnemy : MonoBehaviour, IDamageable
             return;
         }
 
-        Vector2 toReturnPos = _moveDestination - (Vector2)transform.position;
+        Vector2 toReturnPos = _moveDestination - GetSelfCenterPoint();
         if (toReturnPos.sqrMagnitude <= 0.04f)
         {
             // Đã quay lại vị trí ngẫu nhiên <= 3 đơn vị quanh điểm spawn -> bắt đầu đếm 5s Bán thù địch
@@ -347,7 +380,7 @@ public class SlimeEnemy : MonoBehaviour, IDamageable
             return;
         }
 
-        _desiredVelocity = toReturnPos.normalized * returnMoveSpeed;
+        _desiredVelocity = ComputeAvoidanceVelocity(toReturnPos.normalized, returnMoveSpeed);
     }
 
     private void UpdateSemiHostileAlert()
@@ -373,6 +406,124 @@ public class SlimeEnemy : MonoBehaviour, IDamageable
             _patrolWaitTimer = Random.Range(0.5f, 1.5f);
         }
     }
+    // ── Context-Based Steering (Né địa hình & tìm đường vòng) ────
+
+    private Vector2 ComputeAvoidanceVelocity(Vector2 targetDir, float moveSpeed)
+    {
+        if (targetDir.sqrMagnitude < 0.0001f) return Vector2.zero;
+        targetDir.Normalize();
+
+        if (obstacleLayers.value == 0)
+        {
+            _currentMoveDir = targetDir;
+            return targetDir * moveSpeed;
+        }
+
+        Vector2 effectiveInterestDir = targetDir;
+        if (_escapeOverrideTimer > 0f)
+        {
+            Vector2 perp = new Vector2(-targetDir.y, targetDir.x) * _escapeSideSign;
+            effectiveInterestDir = (targetDir * 0.25f + perp * 0.95f).normalized;
+        }
+
+        Vector2 origin = GetSelfCenterPoint();
+        float bodyRadius = GetAvoidanceBodyRadius();
+        float castDist = Mathf.Max(bodyRadius + 0.25f, avoidanceLookAhead);
+
+        for (int i = 0; i < SteeringRayCount; i++)
+            _dangerBuffer[i] = 0f;
+
+        for (int i = 0; i < SteeringRayCount; i++)
+        {
+            Vector2 dir = SteeringDirections[i];
+            RaycastHit2D hit = Physics2D.CircleCast(origin, bodyRadius, dir, castDist, obstacleLayers);
+            if (hit.collider != null && hit.collider != _col)
+            {
+                float proximity = 1f - Mathf.Clamp01(hit.distance / castDist);
+                if (proximity > _dangerBuffer[i]) _dangerBuffer[i] = proximity;
+
+                int leftIdx = (i + 1) % SteeringRayCount;
+                int rightIdx = (i - 1 + SteeringRayCount) % SteeringRayCount;
+                float sideDanger = proximity * 0.45f;
+                if (sideDanger > _dangerBuffer[leftIdx]) _dangerBuffer[leftIdx] = sideDanger;
+                if (sideDanger > _dangerBuffer[rightIdx]) _dangerBuffer[rightIdx] = sideDanger;
+            }
+        }
+
+        int bestIndex = 0;
+        float bestScore = float.NegativeInfinity;
+
+        for (int i = 0; i < SteeringRayCount; i++)
+        {
+            Vector2 dir = SteeringDirections[i];
+            float interest = Vector2.Dot(dir, effectiveInterestDir);
+            float danger = _dangerBuffer[i];
+            float momentum = Vector2.Dot(dir, _currentMoveDir) * steeringMomentum;
+
+            float score = (danger >= 0.85f)
+                ? -10f - danger
+                : interest - (danger * obstacleAvoidWeight) + momentum;
+
+            if (score > bestScore)
+            {
+                bestScore = score;
+                bestIndex = i;
+            }
+        }
+
+        Vector2 chosenDir = SteeringDirections[bestIndex];
+        _currentMoveDir = (_currentMoveDir.sqrMagnitude < 0.001f)
+            ? chosenDir
+            : Vector2.Lerp(_currentMoveDir, chosenDir, Time.deltaTime * steeringTurnSpeed).normalized;
+
+        return _currentMoveDir * moveSpeed;
+    }
+
+    private void UpdateStuckDetection()
+    {
+        if (_isPerformingAttack || _desiredVelocity.sqrMagnitude < 0.05f)
+        {
+            _stuckTimer = 0f;
+            _lastStuckCheckPos = transform.position;
+            return;
+        }
+
+        _stuckTimer += Time.deltaTime;
+        if (_stuckTimer < stuckCheckDuration) return;
+
+        float movedDistSq = ((Vector2)transform.position - _lastStuckCheckPos).sqrMagnitude;
+        _lastStuckCheckPos = transform.position;
+        _stuckTimer = 0f;
+
+        if (movedDistSq < 0.0036f)
+        {
+            if (_state == AiState.NeutralPatrol)
+            {
+                _hasMoveDestination = false;
+                _patrolWaitTimer = 0.25f;
+            }
+            else
+            {
+                _escapeSideSign = (_escapeSideSign == 0f) ? (Random.value < 0.5f ? 1f : -1f) : -_escapeSideSign;
+                _escapeOverrideTimer = 0.65f;
+            }
+        }
+    }
+
+    private float GetAvoidanceBodyRadius()
+    {
+        if (_col is CircleCollider2D circle)
+        {
+            float scale = Mathf.Max(Mathf.Abs(transform.lossyScale.x), Mathf.Abs(transform.lossyScale.y));
+            return Mathf.Max(0.12f, circle.radius * scale * 0.92f);
+        }
+        if (_col != null && _col.enabled)
+        {
+            float minExtent = Mathf.Min(_col.bounds.extents.x, _col.bounds.extents.y);
+            return Mathf.Max(0.12f, minExtent * 0.92f);
+        }
+        return 0.22f;
+    }
 
     // ── Chuyển trạng thái & Đòn đánh ─────────────────────────────
 
@@ -380,6 +531,7 @@ public class SlimeEnemy : MonoBehaviour, IDamageable
     {
         _state = AiState.Hostile;
         _hasMoveDestination = false;
+        _escapeOverrideTimer = 0f;
         SetChasingAnim(true);
     }
 
@@ -388,6 +540,7 @@ public class SlimeEnemy : MonoBehaviour, IDamageable
         _state = AiState.SemiHostileReturning;
         _moveDestination = PickRandomPointNearSpawn(patrolRadius);
         _hasMoveDestination = true;
+        _escapeOverrideTimer = 0f;
         SetChasingAnim(true);
     }
 
@@ -516,6 +669,8 @@ public class SlimeEnemy : MonoBehaviour, IDamageable
         _hostileTarget = null;
         _hostileTargetCollider = null;
         _hasMoveDestination = false;
+        _escapeOverrideTimer = 0f; 
+        _stuckTimer = 0f;
         _patrolWaitTimer = Random.Range(0.8f, 1.8f);
         _meleeCooldownTimer = 0f;
         _rangedCooldownTimer = 0f;
