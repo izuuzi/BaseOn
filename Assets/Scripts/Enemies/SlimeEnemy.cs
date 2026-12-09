@@ -591,7 +591,15 @@ public class SlimeEnemy : MonoBehaviour, IDamageable
             }
         }
         _hostileTarget = best;
-        _hostileTargetCollider = best != null ? best.GetComponent<Collider2D>() : null;
+        _hostileTargetCollider = best != null ? ResolveTargetCollider(best) : null;
+    }
+
+    // Ưu tiên Hurtbox (hộp nhận sát thương) của Player; nếu không có thì dùng collider chặn đường.
+    private static Collider2D ResolveTargetCollider(Transform target)
+    {
+        PlayerHealth health = target.GetComponent<PlayerHealth>();
+        if (health != null && health.Hurtbox != null) return health.Hurtbox;
+        return target.GetComponent<Collider2D>();
     }
 
     private Vector2 GetSelfCenterPoint()
@@ -602,7 +610,7 @@ public class SlimeEnemy : MonoBehaviour, IDamageable
     private Vector2 GetTargetAimPoint()
     {
         if (_hostileTarget == null) return GetSelfCenterPoint();
-        if (_hostileTargetCollider == null) _hostileTargetCollider = _hostileTarget.GetComponent<Collider2D>();
+        if (_hostileTargetCollider == null) _hostileTargetCollider = ResolveTargetCollider(_hostileTarget);
         return _hostileTargetCollider != null ? (Vector2)_hostileTargetCollider.bounds.center : (Vector2)_hostileTarget.position;
     }
 

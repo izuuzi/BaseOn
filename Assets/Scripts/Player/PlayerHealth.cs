@@ -23,6 +23,22 @@ public class PlayerHealth : MonoBehaviour, IDamageable
 
     public float CurrentHp => _currentHp;
     public float MaxHp => maxHp;
+    private Collider2D _hurtbox;
+
+    /// <summary>Hộp nhận sát thương (collider trigger con tên "Hurtbox"). Trả về null nếu prefab chưa có.</summary>
+    public Collider2D Hurtbox
+    {
+        get
+        {
+            if (_hurtbox == null)
+            {
+                Transform t = transform.Find("Hurtbox");
+                if (t != null) _hurtbox = t.GetComponent<Collider2D>();
+            }
+            return _hurtbox;
+        }
+    }
+
     public float NormalizedHp => maxHp > 0f ? Mathf.Clamp01(_currentHp / maxHp) : 0f;
 
     private void Awake()
