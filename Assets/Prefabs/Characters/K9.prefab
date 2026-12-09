@@ -27,11 +27,11 @@ Transform:
   m_GameObject: {fileID: 2466182988564111780}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 0.8, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 3698642351743452920}
+  m_Father: {fileID: 7100000000000000022}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!212 &6231737917926701940
 SpriteRenderer:
@@ -142,11 +142,11 @@ Transform:
   m_GameObject: {fileID: 4105642075791857986}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 0.8, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 3698642351743452920}
+  m_Father: {fileID: 7100000000000000022}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!212 &5065679687177784276
 SpriteRenderer:
@@ -242,7 +242,6 @@ GameObject:
   - component: {fileID: 2593656362071685348}
   - component: {fileID: 2363503472712457861}
   - component: {fileID: 243506591898645156}
-  - component: {fileID: 4634318769373663076}
   - component: {fileID: 8341886030838749547}
   - component: {fileID: 1963095184715953863}
   - component: {fileID: 8226648984044419739}
@@ -266,8 +265,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 8586720920025090306}
-  - {fileID: 3295518127173917863}
+  - {fileID: 7100000000000000022}
   - {fileID: 7100000000000000002}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
@@ -438,7 +436,7 @@ SortingGroup:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 5413835875791483138}
+  m_GameObject: {fileID: 7100000000000000021}
   m_Enabled: 1
   m_SortingLayerID: 1783595657
   m_SortingLayer: 2
@@ -528,3 +526,37 @@ MonoBehaviour:
   autoRefillOnZeroInPrototype: 1
   hitFlashColor: {r: 1, g: 0.35, b: 0.35, a: 1}
   hitFlashDuration: 0.12
+--- !u!1 &7100000000000000021
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 7100000000000000022}
+  - component: {fileID: 4634318769373663076}
+  m_Layer: 7
+  m_Name: SortPivot
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &7100000000000000022
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7100000000000000021}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: -0.8, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 8586720920025090306}
+  - {fileID: 3295518127173917863}
+  m_Father: {fileID: 3698642351743452920}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
