@@ -1,5 +1,6 @@
 using System.Collections;
 using UnityEngine;
+using UnityEngine.AI;
 
 /// <summary>
 /// AI & Combat cho quái Slime 4 chủng nguyên tố (Hydro, Pyro, Cryo, Geo):
@@ -16,6 +17,7 @@ using UnityEngine;
 /// </summary>
 [RequireComponent(typeof(Rigidbody2D))]
 [RequireComponent(typeof(Collider2D))]
+[RequireComponent(typeof(NavMeshAgent))]
 public class SlimeEnemy : MonoBehaviour, IDamageable
 {
     public enum SlimeElement
@@ -55,12 +57,12 @@ public class SlimeEnemy : MonoBehaviour, IDamageable
     [SerializeField] private float returnMoveSpeed = 2.8f;
     [SerializeField] private Vector2 patrolWaitTimeRange = new Vector2(1.5f, 3.0f);
 
-    [Header("Obstacle Avoidance (Tự tìm đường vòng)")]
+    /*[Header("Obstacle Avoidance (Tự tìm đường vòng)")]
     [SerializeField] private float avoidanceLookAhead = 1.25f;
     [SerializeField] private float obstacleAvoidWeight = 2.2f;
     [SerializeField] private float steeringMomentum = 0.25f;
     [SerializeField] private float steeringTurnSpeed = 12f;
-    [SerializeField] private float stuckCheckDuration = 0.55f;
+    [SerializeField] private float stuckCheckDuration = 0.55f;*/
 
     [Header("Melee Attack (Đánh gần <= 1 đơn vị, CD 2s)")]
     [SerializeField] private float meleeTriggerRadius = 1.0f;
@@ -98,7 +100,7 @@ public class SlimeEnemy : MonoBehaviour, IDamageable
     private static readonly int DieHash         = Animator.StringToHash("Die");
     private static readonly int RespawnHash     = Animator.StringToHash("Respawn");
 
-    private const int SteeringRayCount = 16;
+    /*private const int SteeringRayCount = 16;
     private static readonly Vector2[] SteeringDirections = BuildSteeringDirections();
     private readonly float[] _dangerBuffer = new float[SteeringRayCount];
 
@@ -118,10 +120,11 @@ public class SlimeEnemy : MonoBehaviour, IDamageable
             dirs[i] = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
         }
         return dirs;
-    }
+    }*/
 
     private Rigidbody2D _rb;
     private Collider2D _col;
+    private NavMeshAgent _agent;
     private Color _baseColor = Color.white;
 
     private Vector2 _spawnPosition;
@@ -155,37 +158,63 @@ public class SlimeEnemy : MonoBehaviour, IDamageable
     {
         _rb = GetComponent<Rigidbody2D>();
         _col = GetComponent<Collider2D>();
+        _agent = GetComponent<NavMeshAgent>();
         if (animator == null) animator = GetComponentInChildren<Animator>();
         if (spriteRenderer == null) spriteRenderer = GetComponentInChildren<SpriteRenderer>();
         if (spriteRenderer != null) _baseColor = spriteRenderer.color;
 
         if (_rb != null)
         {
+            _rb.bodyType = RigidbodyType2D.Kinematic;
             _rb.gravityScale = 0f;
             _rb.constraints = RigidbodyConstraints2D.FreezeRotation;
-            if (_rb.interpolation == RigidbodyInterpolation2D.None)
-            {
-                _rb.interpolation = RigidbodyInterpolation2D.Interpolate;
-            }
+        }
+
+        if (_agent != null)
+        {
+            _agent.updateRotation = false;
+            _agent.updateUpAxis = false;
+            _agent.autoBraking = true;
         }
 
         _spawnPosition = transform.position;
-        _lastStuckCheckPos = _spawnPosition;
         _currentHp = maxHp;
         _patrolWaitTimer = Random.Range(0.4f, 1.4f);
+    }
+
+    private void Start()
+    {
+        Vector3 pos2D = new Vector3(transform.position.x, transform.position.y, 0f);
+        transform.position = pos2D;
+        _spawnPosition = pos2D;
+
+        if (_agent != null)
+        {
+            if (NavMesh.SamplePosition(pos2D, out NavMeshHit hit, 5.0f, NavMesh.AllAreas))
+            {
+                Vector3 snappedPos = new Vector3(hit.position.x, hit.position.y, 0f);
+                transform.position = snappedPos;
+                _spawnPosition = snappedPos;
+                _agent.enabled = true;
+                _agent.Warp(snappedPos);
+            }
+            else
+            {
+                Debug.LogWarning($"[{name}] Không tìm thấy lưới NavMesh trong bán kính 5 đơn vị quanh {pos2D}. Hãy kiểm tra lại nút Bake trên NavMeshSurface.");
+            }
+        }
     }
 
     private void Update()
     {
         if (_state == AiState.Dead)
         {
-            _desiredVelocity = Vector2.zero;
+            StopAgent();
             return;
         }
 
         if (_meleeCooldownTimer > 0f) _meleeCooldownTimer -= Time.deltaTime;
         if (_rangedCooldownTimer > 0f) _rangedCooldownTimer -= Time.deltaTime;
-        if (_escapeOverrideTimer > 0f) _escapeOverrideTimer -= Time.deltaTime;
 
         switch (_state)
         {
@@ -205,35 +234,15 @@ public class SlimeEnemy : MonoBehaviour, IDamageable
                 UpdateSemiHostileAlert();
                 break;
         }
-        UpdateStuckDetection();
     }
 
-    private void FixedUpdate()
+    private void LateUpdate()
     {
-        if (_rb == null) return;
-
-        if (_state == AiState.Dead || _isPerformingAttack)
+        if (!Mathf.Approximately(transform.position.z, 0f))
         {
-            _rb.linearVelocity = Vector2.zero;
-            return;
+            transform.position = new Vector3(transform.position.x, transform.position.y, 0f);
         }
-
-        _rb.linearVelocity = _desiredVelocity;
     }
-
-    /*private void OnCollisionEnter2D(Collision2D collision)
-    {
-        // Nếu đang đi tuần chạm vật cản thì hủy điểm đến hiện tại để chọn hướng khác
-        if (_state == AiState.NeutralPatrol && _hasMoveDestination)
-        {
-            int mask = 1 << collision.gameObject.layer;
-            if ((obstacleLayers.value & mask) != 0)
-            {
-                _hasMoveDestination = false;
-                _patrolWaitTimer = Random.Range(patrolWaitTimeRange.x, patrolWaitTimeRange.y);
-            }
-        }
-    }*/
 
     // ── Nhận sát thương (IDamageable) ────────────────────────────
 
@@ -272,33 +281,32 @@ public class SlimeEnemy : MonoBehaviour, IDamageable
 
     private void UpdateNeutralPatrol()
     {
-        // Khi đi tuần luôn gọi animation "idle" trong "Idle & move"
         SetChasingAnim(false);
 
         if (!_hasMoveDestination)
         {
-            _desiredVelocity = Vector2.zero;
+            StopAgent();
             _patrolWaitTimer -= Time.deltaTime;
             if (_patrolWaitTimer <= 0f)
             {
                 _moveDestination = PickRandomPointNearSpawn(patrolRadius);
                 _hasMoveDestination = true;
-                _patrolMoveTimeout = 4.5f;
+                _patrolMoveTimeout = 5.0f;
+                MoveToDestination(_moveDestination, patrolMoveSpeed, 0.05f);
             }
             return;
         }
 
         _patrolMoveTimeout -= Time.deltaTime;
-        Vector2 toDest = _moveDestination - GetSelfCenterPoint();
-        if (toDest.sqrMagnitude <= 0.0225f || _patrolMoveTimeout <= 0f)
+        if (HasAgentReachedDestination(0.18f) || _patrolMoveTimeout <= 0f)
         {
             _hasMoveDestination = false;
-            _desiredVelocity = Vector2.zero;
+            StopAgent();
             _patrolWaitTimer = Random.Range(patrolWaitTimeRange.x, patrolWaitTimeRange.y);
             return;
         }
 
-        _desiredVelocity = ComputeAvoidanceVelocity(toDest.normalized, patrolMoveSpeed);
+        MoveToDestination(_moveDestination, patrolMoveSpeed, 0.05f);
     }
 
     private void UpdateHostile()
@@ -309,7 +317,6 @@ public class SlimeEnemy : MonoBehaviour, IDamageable
             return;
         }
 
-        // Nếu truy đuổi vượt quá 10 đơn vị quanh điểm spawn -> rơi vào trạng thái Bán thù địch
         float distFromSpawn = Vector2.Distance(transform.position, _spawnPosition);
         if (distFromSpawn > leashRadius)
         {
@@ -320,40 +327,36 @@ public class SlimeEnemy : MonoBehaviour, IDamageable
 
         if (_isPerformingAttack)
         {
-            _desiredVelocity = Vector2.zero;
+            StopAgent();
             return;
         }
 
         SetChasingAnim(true);
 
-        Vector2 toTarget = GetTargetAimPoint() - GetSelfCenterPoint();
-        float distToTarget = toTarget.magnitude;
+        Vector2 targetPos = GetTargetAimPoint();
+        float distToTarget = Vector2.Distance(GetSelfCenterPoint(), targetPos);
 
-        // 1. Ưu tiên Đánh gần khi mục tiêu vào tầm bán kính <= 1 đơn vị và hết CD 2s
         if (distToTarget <= meleeTriggerRadius && _meleeCooldownTimer <= 0f)
         {
-            _desiredVelocity = Vector2.zero;
+            StopAgent();
             _attackRoutine = StartCoroutine(PerformMeleeAttackRoutine());
             return;
         }
 
-        // 2. Đánh xa khi mục tiêu trong bán kính <= 6 đơn vị (ngoài tầm sát người) và hết CD 4s
         if (distToTarget > rangedMinDistance && distToTarget <= rangedTriggerRadius && _rangedCooldownTimer <= 0f && rangedProjectilePrefab != null)
         {
-            _desiredVelocity = Vector2.zero;
+            StopAgent();
             _attackRoutine = StartCoroutine(PerformRangedAttackRoutine());
             return;
         }
 
-        // 3. Cố áp sát người chơi (dừng nhẹ khi đã chạm sát < 0.75 đơn vị để không đẩy văng vật lý)
         if (distToTarget > 0.75f)
         {
-            Vector2 rawDir = toTarget / Mathf.Max(0.001f, distToTarget);
-            _desiredVelocity = ComputeAvoidanceVelocity(rawDir, chaseMoveSpeed);
+            MoveToDestination(targetPos, chaseMoveSpeed, 0.7f);
         }
         else
         {
-            _desiredVelocity = Vector2.zero;
+            StopAgent();
         }
     }
 
@@ -361,7 +364,6 @@ public class SlimeEnemy : MonoBehaviour, IDamageable
     {
         SetChasingAnim(true);
 
-        // Khi đã rút vào lại bên trong vùng hoạt động, nếu kẻ địch chủ động tiến vào tầm 5 đơn vị (và trong vòng leash) thì tái chiến
         float distFromSpawn = Vector2.Distance(transform.position, _spawnPosition);
         if (distFromSpawn <= leashRadius - 2.5f && IsHostileTargetWithinReaggroAndLeash())
         {
@@ -369,26 +371,23 @@ public class SlimeEnemy : MonoBehaviour, IDamageable
             return;
         }
 
-        Vector2 toReturnPos = _moveDestination - GetSelfCenterPoint();
-        if (toReturnPos.sqrMagnitude <= 0.04f)
+        if (HasAgentReachedDestination(0.22f))
         {
-            // Đã quay lại vị trí ngẫu nhiên <= 3 đơn vị quanh điểm spawn -> bắt đầu đếm 5s Bán thù địch
             _state = AiState.SemiHostileAlert;
             _semiHostileTimer = semiHostileDuration;
-            _desiredVelocity = Vector2.zero;
+            StopAgent();
             SetChasingAnim(false);
             return;
         }
 
-        _desiredVelocity = ComputeAvoidanceVelocity(toReturnPos.normalized, returnMoveSpeed);
+        MoveToDestination(_moveDestination, returnMoveSpeed, 0.05f);
     }
 
     private void UpdateSemiHostileAlert()
     {
-        _desiredVelocity = Vector2.zero;
+        StopAgent();
         SetChasingAnim(false);
 
-        // Trong 5s Bán thù địch: nếu đối tượng thù địch di chuyển vào tầm 5 đơn vị quanh Slime -> quay lại Thù địch!
         if (IsHostileTargetWithinRadius(semiHostileReaggroRadius))
         {
             EnterHostileState();
@@ -398,7 +397,6 @@ public class SlimeEnemy : MonoBehaviour, IDamageable
         _semiHostileTimer -= Time.deltaTime;
         if (_semiHostileTimer <= 0f)
         {
-            // Kết thúc Bán thù địch -> quay về Trung lập và hồi đầy máu!
             _currentHp = maxHp;
             _hostileTarget = null;
             _state = AiState.NeutralPatrol;
@@ -406,123 +404,39 @@ public class SlimeEnemy : MonoBehaviour, IDamageable
             _patrolWaitTimer = Random.Range(0.5f, 1.5f);
         }
     }
-    // ── Context-Based Steering (Né địa hình & tìm đường vòng) ────
+    // ── Điều khiển NavMeshAgent ──────────────────────────────────
 
-    private Vector2 ComputeAvoidanceVelocity(Vector2 targetDir, float moveSpeed)
+    private void MoveToDestination(Vector2 destination, float moveSpeed, float stoppingDist)
     {
-        if (targetDir.sqrMagnitude < 0.0001f) return Vector2.zero;
-        targetDir.Normalize();
+        if (_agent == null || !_agent.enabled || !_agent.isOnNavMesh) return;
 
-        if (obstacleLayers.value == 0)
-        {
-            _currentMoveDir = targetDir;
-            return targetDir * moveSpeed;
-        }
-
-        Vector2 effectiveInterestDir = targetDir;
-        if (_escapeOverrideTimer > 0f)
-        {
-            Vector2 perp = new Vector2(-targetDir.y, targetDir.x) * _escapeSideSign;
-            effectiveInterestDir = (targetDir * 0.25f + perp * 0.95f).normalized;
-        }
-
-        Vector2 origin = GetSelfCenterPoint();
-        float bodyRadius = GetAvoidanceBodyRadius();
-        float castDist = Mathf.Max(bodyRadius + 0.25f, avoidanceLookAhead);
-
-        for (int i = 0; i < SteeringRayCount; i++)
-            _dangerBuffer[i] = 0f;
-
-        for (int i = 0; i < SteeringRayCount; i++)
-        {
-            Vector2 dir = SteeringDirections[i];
-            RaycastHit2D hit = Physics2D.CircleCast(origin, bodyRadius, dir, castDist, obstacleLayers);
-            if (hit.collider != null && hit.collider != _col)
-            {
-                float proximity = 1f - Mathf.Clamp01(hit.distance / castDist);
-                if (proximity > _dangerBuffer[i]) _dangerBuffer[i] = proximity;
-
-                int leftIdx = (i + 1) % SteeringRayCount;
-                int rightIdx = (i - 1 + SteeringRayCount) % SteeringRayCount;
-                float sideDanger = proximity * 0.45f;
-                if (sideDanger > _dangerBuffer[leftIdx]) _dangerBuffer[leftIdx] = sideDanger;
-                if (sideDanger > _dangerBuffer[rightIdx]) _dangerBuffer[rightIdx] = sideDanger;
-            }
-        }
-
-        int bestIndex = 0;
-        float bestScore = float.NegativeInfinity;
-
-        for (int i = 0; i < SteeringRayCount; i++)
-        {
-            Vector2 dir = SteeringDirections[i];
-            float interest = Vector2.Dot(dir, effectiveInterestDir);
-            float danger = _dangerBuffer[i];
-            float momentum = Vector2.Dot(dir, _currentMoveDir) * steeringMomentum;
-
-            float score = (danger >= 0.85f)
-                ? -10f - danger
-                : interest - (danger * obstacleAvoidWeight) + momentum;
-
-            if (score > bestScore)
-            {
-                bestScore = score;
-                bestIndex = i;
-            }
-        }
-
-        Vector2 chosenDir = SteeringDirections[bestIndex];
-        _currentMoveDir = (_currentMoveDir.sqrMagnitude < 0.001f)
-            ? chosenDir
-            : Vector2.Lerp(_currentMoveDir, chosenDir, Time.deltaTime * steeringTurnSpeed).normalized;
-
-        return _currentMoveDir * moveSpeed;
+        _agent.isStopped = false;
+        _agent.speed = moveSpeed;
+        _agent.stoppingDistance = stoppingDist;
+        _agent.SetDestination(new Vector3(destination.x, destination.y, 0f));
     }
 
-    private void UpdateStuckDetection()
+    private void StopAgent()
     {
-        if (_isPerformingAttack || _desiredVelocity.sqrMagnitude < 0.05f)
+        if (_agent == null || !_agent.enabled || !_agent.isOnNavMesh) return;
+
+        if (!_agent.isStopped)
         {
-            _stuckTimer = 0f;
-            _lastStuckCheckPos = transform.position;
-            return;
+            _agent.isStopped = true;
+            _agent.ResetPath();
         }
-
-        _stuckTimer += Time.deltaTime;
-        if (_stuckTimer < stuckCheckDuration) return;
-
-        float movedDistSq = ((Vector2)transform.position - _lastStuckCheckPos).sqrMagnitude;
-        _lastStuckCheckPos = transform.position;
-        _stuckTimer = 0f;
-
-        if (movedDistSq < 0.0036f)
-        {
-            if (_state == AiState.NeutralPatrol)
-            {
-                _hasMoveDestination = false;
-                _patrolWaitTimer = 0.25f;
-            }
-            else
-            {
-                _escapeSideSign = (_escapeSideSign == 0f) ? (Random.value < 0.5f ? 1f : -1f) : -_escapeSideSign;
-                _escapeOverrideTimer = 0.65f;
-            }
-        }
+        _agent.velocity = Vector3.zero;
     }
 
-    private float GetAvoidanceBodyRadius()
+    private bool HasAgentReachedDestination(float tolerance)
     {
-        if (_col is CircleCollider2D circle)
+        if (_agent == null || !_agent.enabled || !_agent.isOnNavMesh)
         {
-            float scale = Mathf.Max(Mathf.Abs(transform.lossyScale.x), Mathf.Abs(transform.lossyScale.y));
-            return Mathf.Max(0.12f, circle.radius * scale * 0.92f);
+            return Vector2.Distance(transform.position, _moveDestination) <= tolerance;
         }
-        if (_col != null && _col.enabled)
-        {
-            float minExtent = Mathf.Min(_col.bounds.extents.x, _col.bounds.extents.y);
-            return Mathf.Max(0.12f, minExtent * 0.92f);
-        }
-        return 0.22f;
+
+        if (_agent.pathPending) return false;
+        return _agent.remainingDistance <= Mathf.Max(tolerance, _agent.stoppingDistance);
     }
 
     // ── Chuyển trạng thái & Đòn đánh ─────────────────────────────
@@ -531,7 +445,6 @@ public class SlimeEnemy : MonoBehaviour, IDamageable
     {
         _state = AiState.Hostile;
         _hasMoveDestination = false;
-        _escapeOverrideTimer = 0f;
         SetChasingAnim(true);
     }
 
@@ -540,15 +453,15 @@ public class SlimeEnemy : MonoBehaviour, IDamageable
         _state = AiState.SemiHostileReturning;
         _moveDestination = PickRandomPointNearSpawn(patrolRadius);
         _hasMoveDestination = true;
-        _escapeOverrideTimer = 0f;
         SetChasingAnim(true);
+        MoveToDestination(_moveDestination, returnMoveSpeed, 0.05f);
     }
 
     private IEnumerator PerformMeleeAttackRoutine()
     {
         _isPerformingAttack = true;
         _meleeCooldownTimer = meleeCooldown;
-        _desiredVelocity = Vector2.zero;
+        StopAgent();
 
         Vector2 lockedDir = GetDirectionToHostileTarget();
         PlayDirectionalAttackAnimation(lockedDir);
@@ -586,7 +499,7 @@ public class SlimeEnemy : MonoBehaviour, IDamageable
     {
         _isPerformingAttack = true;
         _rangedCooldownTimer = rangedCooldown;
-        _desiredVelocity = Vector2.zero;
+        StopAgent();
 
         Vector2 selfCenter = GetSelfCenterPoint();
         Vector2 lockedTargetPos = IsHostileTargetValid()
@@ -624,8 +537,8 @@ public class SlimeEnemy : MonoBehaviour, IDamageable
     {
         CancelActiveAttack();
         _state = AiState.Dead;
-        _desiredVelocity = Vector2.zero;
-        if (_rb != null) _rb.linearVelocity = Vector2.zero;
+        StopAgent();
+        if (_agent != null) _agent.enabled = false;
         if (_col != null) _col.enabled = false;
 
         SetChasingAnim(false);
@@ -658,19 +571,19 @@ public class SlimeEnemy : MonoBehaviour, IDamageable
         yield return new WaitForSeconds(Mathf.Max(0.5f, respawnWait));
 
         // Hồi sinh tại điểm spawn ở trạng thái Trung lập đầy máu
-        transform.position = _spawnPosition;
-        if (_rb != null)
+        Vector3 spawnPos3D = new Vector3(_spawnPosition.x, _spawnPosition.y, 0f);
+        transform.position = spawnPos3D;
+        if (_rb != null) _rb.position = _spawnPosition;
+        if (_agent != null)
         {
-            _rb.position = _spawnPosition;
-            _rb.linearVelocity = Vector2.zero;
+            _agent.enabled = true;
+            _agent.Warp(spawnPos3D);
         }
 
         _currentHp = maxHp;
         _hostileTarget = null;
         _hostileTargetCollider = null;
         _hasMoveDestination = false;
-        _escapeOverrideTimer = 0f; 
-        _stuckTimer = 0f;
         _patrolWaitTimer = Random.Range(0.8f, 1.8f);
         _meleeCooldownTimer = 0f;
         _rangedCooldownTimer = 0f;
@@ -802,12 +715,12 @@ public class SlimeEnemy : MonoBehaviour, IDamageable
 
     private Vector2 PickRandomPointNearSpawn(float maxRad)
     {
-        for (int attempt = 0; attempt < 8; attempt++)
+        for (int attempt = 0; attempt < 10; attempt++)
         {
             Vector2 candidate = _spawnPosition + Random.insideUnitCircle * maxRad;
-            if (obstacleLayers.value == 0 || Physics2D.OverlapCircle(candidate, 0.25f, obstacleLayers) == null)
+            if (NavMesh.SamplePosition(new Vector3(candidate.x, candidate.y, 0f), out NavMeshHit navHit, 1.5f, NavMesh.AllAreas))
             {
-                return candidate;
+                return new Vector2(navHit.position.x, navHit.position.y);
             }
         }
         return _spawnPosition;
