@@ -62,6 +62,13 @@ public class PlayerController : MonoBehaviour
     private float _ghostSpawnTimer;
 
     /// <summary>True khi nhân vật đang trong trạng thái lướt (Dash).</summary>
+    private float _externalSpeedMultiplier = 1f;
+
+    public void SetSpeedMultiplier(float multiplier)
+    {
+        _externalSpeedMultiplier = Mathf.Clamp(multiplier, 0.1f, 3f);
+    }
+
     public bool IsDashing => _isDashing;
 
     /// <summary>True khi điều khiển bị khóa tạm thời (ví dụ đang chiếu Cutscene / hướng dẫn trên Map).</summary>
@@ -252,7 +259,7 @@ public class PlayerController : MonoBehaviour
             return;
         }
 
-        _rb.linearVelocity = _moveInput * moveSpeed;
+        _rb.linearVelocity = _moveInput * (moveSpeed * _externalSpeedMultiplier);
     }
 
     /// <summary>

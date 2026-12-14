@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using UnityEngine;
 
@@ -20,6 +21,8 @@ public class PlayerHealth : MonoBehaviour, IDamageable
     private SpriteRenderer[] _renderers;
     private Color[] _originalColors;
     private Coroutine _flashRoutine;
+
+    public event Action<float, float> OnHealthChanged;
 
     public float CurrentHp => _currentHp;
     public float MaxHp => maxHp;
@@ -75,11 +78,14 @@ public class PlayerHealth : MonoBehaviour, IDamageable
             _currentHp = maxHp;
             Debug.Log($"[PlayerHealth] {name} hết HP (Prototype mode) -> tự hồi đầy {maxHp} HP.");
         }
+
+        OnHealthChanged?.Invoke(_currentHp, maxHp);
     }
 
     public void HealFull()
     {
         _currentHp = maxHp;
+        OnHealthChanged?.Invoke(_currentHp, maxHp);
     }
 
     private void OnDisable()

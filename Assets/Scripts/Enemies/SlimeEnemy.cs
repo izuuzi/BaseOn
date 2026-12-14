@@ -151,6 +151,13 @@ public class SlimeEnemy : MonoBehaviour, IDamageable
     private Coroutine _flashRoutine;
 
     public AiState CurrentState => _state;
+    private float _externalSpeedMultiplier = 1f;
+
+    public void SetSpeedMultiplier(float multiplier)
+    {
+        _externalSpeedMultiplier = Mathf.Clamp(multiplier, 0.1f, 3f);
+    }
+
     public SlimeElement Element => element;
     public float CurrentHp => _currentHp;
 
@@ -411,7 +418,7 @@ public class SlimeEnemy : MonoBehaviour, IDamageable
         if (_agent == null || !_agent.enabled || !_agent.isOnNavMesh) return;
 
         _agent.isStopped = false;
-        _agent.speed = moveSpeed;
+        _agent.speed = moveSpeed * _externalSpeedMultiplier;
         _agent.stoppingDistance = stoppingDist;
         _agent.SetDestination(new Vector3(destination.x, destination.y, 0f));
     }
