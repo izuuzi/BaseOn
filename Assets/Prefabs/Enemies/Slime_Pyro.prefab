@@ -13,6 +13,7 @@ GameObject:
   - component: {fileID: 4786686275279100033}
   - component: {fileID: 5580803824687205296}
   - component: {fileID: 7130796714198586151}
+  - component: {fileID: 7400000000000000004}
   m_Layer: 8
   m_Name: Slime_Pyro
   m_TagString: Untagged
@@ -272,7 +273,7 @@ SpriteRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a97c105638bdf8b4a8650670310a4cd3, type: 2}
+  - {fileID: 2100000, guid: d2b3c4d5e6f74890123456789abcde02, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -328,3 +329,32 @@ Animator:
   m_AllowConstantClipSamplingOptimization: 1
   m_KeepAnimatorStateOnDisable: 0
   m_WriteDefaultValuesOnDisable: 0
+--- !u!114 &7400000000000000004
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 861824669931542336}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e3f4a5b6c7d84091a123456789abcd03, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::WaterWader
+  footPivot: {fileID: 7300000000000000202}
+  submergeDepth: 0.18
+  footCheckRadius: 0.12
+  defaultWadeSpeedMultiplier: 0.82
+  waterShadowSprite: {fileID: 21300000, guid: da1b2c3d4e5f46789a0b1c2d3e4f5678, type: 3}
+  waterShadowColor: {r: 0.03, g: 0.05, b: 0.08, a: 0.68}
+  waterShadowScale: 0.75
+  waterShadowYOffset: -0.02
+  rippleSprite: {fileID: 21300000, guid: c9e0d6a312f46b83c5d0e1f23456789a, type: 3}
+  rippleTrailColor: {r: 0.85, g: 0.96, b: 1, a: 0.78}
+  stepRippleInterval: 0.22
+  dashRippleInterval: 0.08
+  rippleDuration: 0.45
+  rippleStartScale: 0.55
+  rippleEndScale: 1.05
+  rippleSortingLayer: Ground
+  rippleSortingOrder: -6

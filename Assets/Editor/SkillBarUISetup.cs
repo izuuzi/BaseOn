@@ -68,10 +68,8 @@ namespace BaseOn.Editor.UISetup
                 Undo.DestroyObjectImmediate(oldSceneHud);
             }
 
-            Camera cam = Camera.main != null ? Camera.main : Object.FindAnyObjectByType<Camera>();
-            float orthoSize = (cam != null && cam.orthographic) ? cam.orthographicSize : 7f;
-            float refHeight = orthoSize * 2f * PixelsPerUnit;
-            float refWidth = Mathf.Round(refHeight * 16f / 9f);
+            float refWidth = 1920f;
+            float refHeight = 1080f;
 
             // 3. Dựng cấu trúc SkillHUDCanvas tạm, lưu thành Prefab dùng chung tại Assets/Prefabs/UI/SkillHUDCanvas.prefab
             GameObject tempCanvasGo = BuildHudCanvasHierarchy(refWidth, refHeight, frameNone, frameSelected, dashArt, k9Skill1Art);
@@ -157,7 +155,9 @@ namespace BaseOn.Editor.UISetup
             barRect.anchorMin = new Vector2(0.5f, 0f);
             barRect.anchorMax = new Vector2(0.5f, 0f);
             barRect.pivot = new Vector2(0.5f, 0f);
-            barRect.anchoredPosition = new Vector2(0f, 0.5f * PixelsPerUnit);
+            float uiScale = refHeight / (7f * 2f * PixelsPerUnit);
+            barRect.anchoredPosition = new Vector2(0f, 0.5f * PixelsPerUnit * uiScale);
+            barRect.localScale = new Vector3(uiScale, uiScale, 1f);
 
             HorizontalLayoutGroup layout = barGo.GetComponent<HorizontalLayoutGroup>();
             layout.spacing = SlotSpacingUnits * PixelsPerUnit; // 0.2 * 32 = 6.4 px
@@ -227,7 +227,14 @@ namespace BaseOn.Editor.UISetup
             slotGo.transform.SetParent(parent, false);
 
             RectTransform slotRect = slotGo.GetComponent<RectTransform>();
-            slotRect.sizeDelta = new Vector2(FramePixelSize, FramePixelSize);
+            float slotW = Mathf.Max(
+            frameNone != null ? frameNone.rect.width : FramePixelSize,
+            frameSelected != null ? frameSelected.rect.width : FramePixelSize);
+            float slotH = Mathf.Max(
+                frameNone != null ? frameNone.rect.height : FramePixelSize,
+                frameSelected != null ? frameSelected.rect.height : FramePixelSize);
+
+            slotRect.sizeDelta = new Vector2(slotW, slotH);
 
             // 1. Frame tạo ĐẦU TIÊN -> nằm lớp dưới cùng làm nền và nhận click chuột
             GameObject frameGo = new GameObject("Frame", typeof(RectTransform), typeof(Image));
@@ -241,6 +248,7 @@ namespace BaseOn.Editor.UISetup
             Image frameImg = frameGo.GetComponent<Image>();
             frameImg.sprite = (selectable && isSelected) ? frameSelected : frameNone;
             frameImg.raycastTarget = true;
+            frameImg.preserveAspect = true;
 
             // 2. ArtDim nằm ở giữa (bóng mờ icon khi đang hồi chiêu)
             GameObject dimGo = new GameObject("ArtDim", typeof(RectTransform), typeof(Image));
