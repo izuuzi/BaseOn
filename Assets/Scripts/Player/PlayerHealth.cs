@@ -18,6 +18,7 @@ public class PlayerHealth : MonoBehaviour, IDamageable
     [SerializeField] private float hitFlashDuration = 0.12f;
 
     private float _currentHp;
+    private bool _isInvulnerable;
     private SpriteRenderer[] _renderers;
     private Color[] _originalColors;
     private Coroutine _flashRoutine;
@@ -57,7 +58,7 @@ public class PlayerHealth : MonoBehaviour, IDamageable
 
     public void TakeDamage(float amount, Vector2 hitDirection)
     {
-        if (amount <= 0f) return;
+        if (_isInvulnerable || amount <= 0f) return;
 
         _currentHp = Mathf.Max(0f, _currentHp - amount);
         Debug.Log($"[PlayerHealth] {name} nhận {amount} sát thương! HP: {_currentHp}/{maxHp}");
@@ -85,6 +86,24 @@ public class PlayerHealth : MonoBehaviour, IDamageable
     public void HealFull()
     {
         _currentHp = maxHp;
+        OnHealthChanged?.Invoke(_currentHp, maxHp);
+    }
+
+    public void SetInvulnerable(bool invulnerable)
+    {
+        _isInvulnerable = invulnerable;
+    }
+
+    /// <summary>
+    /// Nạp lại HP từ GameSession khi chuyển map.
+    /// </summary>
+    public void RestoreState(float savedCurrentHp, float savedMaxHp)
+    {
+        if (savedMaxHp > 0f)
+        {
+            maxHp = savedMaxHp;
+        }
+        _currentHp = Mathf.Clamp(savedCurrentHp, 1f, maxHp);
         OnHealthChanged?.Invoke(_currentHp, maxHp);
     }
 

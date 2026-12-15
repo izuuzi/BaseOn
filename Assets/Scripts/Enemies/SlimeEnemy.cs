@@ -745,6 +745,15 @@ public class SlimeEnemy : MonoBehaviour, IDamageable
         }
     }
 
+    private void OnDisable()
+    {
+        if (spriteRenderer != null)
+        {
+            spriteRenderer.color = _baseColor;
+        }
+        _flashRoutine = null;
+    }
+
     private void TriggerHitFlash()
     {
         if (spriteRenderer == null || !gameObject.activeInHierarchy) return;

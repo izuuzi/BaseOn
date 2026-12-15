@@ -1,3 +1,5 @@
+using System.IO;
+using TMPro;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.UI;
@@ -5,40 +7,111 @@ using UnityEngine.UI;
 namespace BaseOn.Editor.UISetup
 {
     /// <summary>
-    /// Dựng hoặc cập nhật khối StatusPanel (khối Level góc trên-trái + 3 thanh HP, MP, EXP 5 vạch giật cấp) ở Full HD (1920x1080).
+    /// Dựng hoặc cập nhật khối StatusPanel (ô Level góc trên-trái + 3 thanh HP, MP, EXP theo bộ sprite pixel-art 2x và chữ TextMeshPro SDF mượt) ở Full HD (1920x1080).
     /// </summary>
     public static class PlayerStatusHUDSetup
     {
         private const string HudPrefabPath = "Assets/Prefabs/UI/SkillHUDCanvas.prefab";
         private const string WhiteSpritePath = "Assets/Sprites/UI/Common/ui_solid_white.png";
-        private const string LevelBadgeSpritePath = "Assets/Sprites/UI/Common/level_badge_yellow.png";
+        private const string FrameSpritePath = "Assets/Sprites/UI/StatusBar/status_bar_frame.png";
+        private const string HpFillSpritePath = "Assets/Sprites/UI/StatusBar/status_bar_hp_fill.png";
+        private const string MpFillSpritePath = "Assets/Sprites/UI/StatusBar/status_bar_mp_fill.png";
+        private const string ExpFillSpritePath = "Assets/Sprites/UI/StatusBar/status_bar_exp_fill.png";
+        private const string TmpSettingsPath = "Assets/TextMesh Pro/Resources/TMP Settings.asset";
+        private const string TmpDefaultFontPath = "Assets/TextMesh Pro/Resources/Fonts & Materials/LiberationSans SDF.asset";
+        private const string TmpOutlineMatPath = "Assets/Materials/StatusHUD_TMP_Outline.mat";
+
         private const float RefWidth = 1920f;
         private const float RefHeight = 1080f;
         private const float BaseRefHeight = 448f;
+        private const float PixelScale = 2f;
+        private const float MarginPx = 16f;
 
-        private static readonly Color BarBgColor = new Color(0.12f, 0.12f, 0.14f, 0.90f);
-        private static readonly Color HpColor = new Color(0.93f, 0.11f, 0.14f, 1f);
-        private static readonly Color MpColor = new Color(0.00f, 0.64f, 0.91f, 1f);
-        private static readonly Color ExpColor = new Color(0.65f, 0.90f, 0.12f, 1f);
-        private static readonly Color DividerColor = new Color(0.05f, 0.05f, 0.07f, 0.90f);
+        // Màu nền rỗng đồng bộ với lòng ô vuông bên trái (#26262E)
+        private static readonly Color BarTrackBgColor = new Color32(38, 38, 46, 255);
+        private static bool _waitingForTmpImport;
 
         [MenuItem("Tools/LPC/Setup Player Status HUD", false, 141)]
         public static void SetupStatusHudInPrefab()
         {
-            GameObject prefabAsset = AssetDatabase.LoadAssetAtPath<GameObject>(HudPrefabPath);
-            if (prefabAsset == null)
+            if (!File.Exists(TmpSettingsPath))
             {
-                EditorUtility.DisplayDialog("Setup Player Status HUD", $"Không tìm thấy {HudPrefabPath}", "OK");
+                if (_waitingForTmpImport) return;
+                _waitingForTmpImport = true;
+                AssetDatabase.importPackageCompleted += OnTmpPackageImported;
+                AssetDatabase.importPackageFailed += OnTmpPackageFailed;
+                TMP_PackageResourceImporter.ImportResources(true, false, false);
+                Debug.Log("[PlayerStatusHUDSetup] Đang tự động import TMP Essential Resources để dùng TextMeshPro SDF...");
                 return;
             }
 
-            Sprite whiteSprite = AssetDatabase.LoadAssetAtPath<Sprite>(WhiteSpritePath);
-            Sprite badgeSprite = AssetDatabase.LoadAssetAtPath<Sprite>(LevelBadgeSpritePath);
-            if (whiteSprite == null || badgeSprite == null)
+            BuildStatusHudInPrefab();
+        }
+
+        private static void OnTmpPackageImported(string packageName)
+        {
+            if (packageName != "TMP Essential Resources") return;
+            CleanupTmpImportCallbacks();
+            EditorApplication.delayCall += () =>
             {
-                EditorUtility.DisplayDialog("Setup Player Status HUD", $"Thiếu sprite UI tại:\n- {WhiteSpritePath}\n- {LevelBadgeSpritePath}", "OK");
+                AssetDatabase.Refresh();
+                BuildStatusHudInPrefab();
+            };
+        }
+
+        private static void OnTmpPackageFailed(string packageName, string errorMessage)
+        {
+            if (packageName != "TMP Essential Resources") return;
+            CleanupTmpImportCallbacks();
+            ReportError($"Import TMP Essential Resources thất bại: {errorMessage}");
+        }
+
+        private static void CleanupTmpImportCallbacks()
+        {
+            _waitingForTmpImport = false;
+            AssetDatabase.importPackageCompleted -= OnTmpPackageImported;
+            AssetDatabase.importPackageFailed -= OnTmpPackageFailed;
+        }
+
+        private static void BuildStatusHudInPrefab()
+        {
+            GameObject prefabAsset = AssetDatabase.LoadAssetAtPath<GameObject>(HudPrefabPath);
+            if (prefabAsset == null)
+            {
+                ReportError($"Không tìm thấy {HudPrefabPath}");
                 return;
             }
+
+            ConfigurePixelArtSpriteImporter(FrameSpritePath);
+            ConfigurePixelArtSpriteImporter(HpFillSpritePath);
+            ConfigurePixelArtSpriteImporter(MpFillSpritePath);
+            ConfigurePixelArtSpriteImporter(ExpFillSpritePath);
+
+            Sprite whiteSprite = AssetDatabase.LoadAssetAtPath<Sprite>(WhiteSpritePath);
+            Sprite frameSprite = AssetDatabase.LoadAssetAtPath<Sprite>(FrameSpritePath);
+            Sprite hpFillSprite = AssetDatabase.LoadAssetAtPath<Sprite>(HpFillSpritePath);
+            Sprite mpFillSprite = AssetDatabase.LoadAssetAtPath<Sprite>(MpFillSpritePath);
+            Sprite expFillSprite = AssetDatabase.LoadAssetAtPath<Sprite>(ExpFillSpritePath);
+
+            if (whiteSprite == null || frameSprite == null || hpFillSprite == null || mpFillSprite == null || expFillSprite == null)
+            {
+                ReportError(
+                    $"Thiếu sprite UI tại:\n- {WhiteSpritePath}\n- {FrameSpritePath}\n- {HpFillSpritePath}\n- {MpFillSpritePath}\n- {ExpFillSpritePath}");
+                return;
+            }
+
+            TMP_FontAsset fontAsset = TMP_Settings.defaultFontAsset;
+            if (fontAsset == null)
+            {
+                fontAsset = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(TmpDefaultFontPath);
+            }
+            if (fontAsset == null)
+            {
+                ReportError($"Không tìm thấy TMP Font Asset tại {TmpDefaultFontPath}. Hãy mở Window > TextMeshPro > Import TMP Essential Resources.");
+                return;
+            }
+
+            Material outlineMat = GetOrCreateTmpOutlineMaterial(fontAsset);
 
             GameObject root = PrefabUtility.LoadPrefabContents(HudPrefabPath);
             try
@@ -67,7 +140,7 @@ namespace BaseOn.Editor.UISetup
                 Transform existing = root.transform.Find("StatusPanel");
                 if (existing != null) Object.DestroyImmediate(existing.gameObject);
 
-                // Neo sát góc trên-trái như bản nháp
+                // Neo góc trên-trái cách lề 16px, kích thước gốc 333x78 nhân 2x = 666x156
                 GameObject panel = new GameObject("StatusPanel", typeof(RectTransform), typeof(PlayerStatusHUD));
                 panel.layer = root.layer;
                 RectTransform panelRt = panel.GetComponent<RectTransform>();
@@ -75,72 +148,47 @@ namespace BaseOn.Editor.UISetup
                 panelRt.anchorMin = new Vector2(0f, 1f);
                 panelRt.anchorMax = new Vector2(0f, 1f);
                 panelRt.pivot = new Vector2(0f, 1f);
-                panelRt.anchoredPosition = Vector2.zero;
-                panelRt.sizeDelta = new Vector2(584f, 126f);
+                panelRt.anchoredPosition = new Vector2(MarginPx, -MarginPx);
+                panelRt.sizeDelta = new Vector2(333f * PixelScale, 78f * PixelScale);
 
-                Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+                // 1. Ba thanh nền + Fill nằm dưới lớp khung (HP: 248x20, MP: 222x19, EXP: 207x10 tại 1x)
+                Vector2 hpPos = new Vector2(78f * PixelScale, -6f * PixelScale);
+                Vector2 hpSize = new Vector2(248f * PixelScale, 20f * PixelScale);
+                Image hpFill = CreateBar("HpBar", panelRt, whiteSprite, hpFillSprite, BarTrackBgColor, hpPos, hpSize);
 
-                // Khối Level màu vàng bo góc dưới-phải ở góc trên-trái (124 x 126)
-                GameObject badgeGo = new GameObject("LevelBox", typeof(RectTransform), typeof(Image));
-                badgeGo.layer = panel.layer;
-                RectTransform badgeRt = badgeGo.GetComponent<RectTransform>();
-                badgeRt.SetParent(panelRt, false);
-                badgeRt.anchorMin = new Vector2(0f, 1f);
-                badgeRt.anchorMax = new Vector2(0f, 1f);
-                badgeRt.pivot = new Vector2(0f, 1f);
-                badgeRt.anchoredPosition = Vector2.zero;
-                badgeRt.sizeDelta = new Vector2(124f, 126f);
+                Vector2 mpPos = new Vector2(78f * PixelScale, -31f * PixelScale);
+                Vector2 mpSize = new Vector2(222f * PixelScale, 19f * PixelScale);
+                Image mpFill = CreateBar("MpBar", panelRt, whiteSprite, mpFillSprite, BarTrackBgColor, mpPos, mpSize);
 
-                Image badgeImg = badgeGo.GetComponent<Image>();
-                badgeImg.sprite = badgeSprite;
-                badgeImg.type = Image.Type.Sliced;
-                badgeImg.raycastTarget = false;
+                Vector2 expPos = new Vector2(78f * PixelScale, -55f * PixelScale);
+                Vector2 expSize = new Vector2(207f * PixelScale, 10f * PixelScale);
+                Image expFill = CreateBar("ExpBar", panelRt, whiteSprite, expFillSprite, BarTrackBgColor, expPos, expSize);
 
-                Text levelText = CreateOutlinedText("LevelText", badgeRt, font, 30, TextAnchor.MiddleCenter, "Lv. 1");
+                // 2. Lớp khung pixel-art phủ bên trên (lỗ rỗng ở 3 thanh giúp viền luôn sắc nét)
+                GameObject frameGo = new GameObject("FrameOverlay", typeof(RectTransform), typeof(Image));
+                frameGo.layer = panel.layer;
+                RectTransform frameRt = frameGo.GetComponent<RectTransform>();
+                frameRt.SetParent(panelRt, false);
+                StretchRect(frameRt);
+                Image frameImg = frameGo.GetComponent<Image>();
+                frameImg.sprite = frameSprite;
+                frameImg.color = Color.white;
+                frameImg.raycastTarget = false;
+
+                // 3. Lớp chữ TextMeshPro SDF mượt nằm trên cùng: Lv. X trong ô vuông trái + số trên 3 thanh
+                GameObject levelBoxGo = new GameObject("LevelBox", typeof(RectTransform));
+                levelBoxGo.layer = panel.layer;
+                RectTransform levelBoxRt = levelBoxGo.GetComponent<RectTransform>();
+                levelBoxRt.SetParent(panelRt, false);
+                ConfigureTopLeftRect(levelBoxRt, new Vector2(6f * PixelScale, -6f * PixelScale), new Vector2(66f * PixelScale, 66f * PixelScale));
+
+                TMP_Text levelText = CreateTmpText("LevelText", levelBoxRt, fontAsset, outlineMat, 30f, "Lv. 1");
                 StretchRect(levelText.rectTransform);
 
-                // 3 thanh xếp sát bên phải LevelBox (x = 124), dài ngắn giật cấp
-                const float barsX = 124f;
-
-                // HP Bar (460 x 44)
-                Image hpFill = CreateBar("HpBar", panelRt, whiteSprite, BarBgColor, HpColor, new Vector2(barsX, 0f), new Vector2(460f, 44f), out RectTransform hpRt);
-                Text hpText = CreateOutlinedText("HpText", hpRt, font, 24, TextAnchor.MiddleCenter, "100/100");
-                StretchRect(hpText.rectTransform);
-
-                // MP Bar (412 x 40) ngay dưới HP
-                Image mpFill = CreateBar("MpBar", panelRt, whiteSprite, BarBgColor, MpColor, new Vector2(barsX, -44f), new Vector2(412f, 40f), out RectTransform mpRt);
-                Text mpText = CreateOutlinedText("MpText", mpRt, font, 22, TextAnchor.MiddleCenter, "100/100");
-                StretchRect(mpText.rectTransform);
-
-                // EXP Bar (388 x 18) ngay dưới MP, chia 5 vạch, % nổi giữa thanh
-                Image expFill = CreateBar("ExpBar", panelRt, whiteSprite, BarBgColor, ExpColor, new Vector2(barsX, -84f), new Vector2(388f, 18f), out RectTransform expRt);
-                for (int i = 1; i <= 4; i++)
-                {
-                    float normX = i * 0.2f;
-                    GameObject div = new GameObject($"Div_{i}", typeof(RectTransform), typeof(Image));
-                    div.layer = panelRt.gameObject.layer;
-                    RectTransform drt = div.GetComponent<RectTransform>();
-                    drt.SetParent(expRt, false);
-                    drt.anchorMin = new Vector2(normX, 0f);
-                    drt.anchorMax = new Vector2(normX, 1f);
-                    drt.pivot = new Vector2(0.5f, 0.5f);
-                    drt.anchoredPosition = Vector2.zero;
-                    drt.sizeDelta = new Vector2(2f, 0f);
-                    Image dim = div.GetComponent<Image>();
-                    dim.sprite = whiteSprite;
-                    dim.color = DividerColor;
-                    dim.raycastTarget = false;
-                }
-
-                Text expText = CreateOutlinedText("ExpText", expRt, font, 22, TextAnchor.MiddleCenter, "0%");
-                expText.verticalOverflow = VerticalWrapMode.Overflow;
-                expText.horizontalOverflow = HorizontalWrapMode.Overflow;
-                RectTransform expTextRt = expText.rectTransform;
-                expTextRt.anchorMin = new Vector2(0.5f, 0.5f);
-                expTextRt.anchorMax = new Vector2(0.5f, 0.5f);
-                expTextRt.pivot = new Vector2(0.5f, 0.5f);
-                expTextRt.anchoredPosition = Vector2.zero;
-                expTextRt.sizeDelta = new Vector2(120f, 32f);
+                TMP_Text hpText = CreateBarTmpText("HpText", panelRt, fontAsset, outlineMat, 24f, "100/100", hpPos, hpSize);
+                TMP_Text mpText = CreateBarTmpText("MpText", panelRt, fontAsset, outlineMat, 22f, "100/100", mpPos, mpSize);
+                TMP_Text expText = CreateBarTmpText("ExpText", panelRt, fontAsset, outlineMat, 18f, "0%", expPos, expSize);
+                expText.overflowMode = TextOverflowModes.Overflow;
 
                 PlayerStatusHUD hud = panel.GetComponent<PlayerStatusHUD>();
                 SerializedObject so = new SerializedObject(hud);
@@ -155,7 +203,7 @@ namespace BaseOn.Editor.UISetup
 
                 PrefabUtility.SaveAsPrefabAsset(root, HudPrefabPath);
                 AssetDatabase.SaveAssets();
-                Debug.Log("[PlayerStatusHUDSetup] Đã dựng StatusPanel theo bản nháp (Full HD 1920x1080) trên SkillHUDCanvas.prefab.");
+                Debug.Log("[PlayerStatusHUDSetup] Đã dựng StatusPanel mới (pixel-art 2x + TextMeshPro SDF mượt) trên SkillHUDCanvas.prefab.");
             }
             finally
             {
@@ -163,26 +211,166 @@ namespace BaseOn.Editor.UISetup
             }
         }
 
-        private static Image CreateBar(string name, RectTransform parent, Sprite sprite, Color bgColor, Color fillColor, Vector2 pos, Vector2 size, out RectTransform barRt)
+        private static Material GetOrCreateTmpOutlineMaterial(TMP_FontAsset fontAsset)
         {
-            GameObject bgGo = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Outline));
+            Material mat = AssetDatabase.LoadAssetAtPath<Material>(TmpOutlineMatPath);
+            if (mat == null)
+            {
+                EnsureFolder("Assets/Materials");
+                mat = new Material(fontAsset.material);
+                AssetDatabase.CreateAsset(mat, TmpOutlineMatPath);
+            }
+
+            mat.EnableKeyword("OUTLINE_ON");
+            if (mat.HasProperty(ShaderUtilities.ID_FaceDilate))
+            {
+                mat.SetFloat(ShaderUtilities.ID_FaceDilate, 0.06f);
+            }
+            if (mat.HasProperty(ShaderUtilities.ID_OutlineWidth))
+            {
+                mat.SetFloat(ShaderUtilities.ID_OutlineWidth, 0.22f);
+            }
+            if (mat.HasProperty(ShaderUtilities.ID_OutlineColor))
+            {
+                mat.SetColor(ShaderUtilities.ID_OutlineColor, Color.black);
+            }
+            ShaderUtilities.UpdateShaderRatios(mat);
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        private static TMP_Text CreateBarTmpText(
+            string name,
+            RectTransform parent,
+            TMP_FontAsset fontAsset,
+            Material sharedMaterial,
+            float fontSize,
+            string initialText,
+            Vector2 pos,
+            Vector2 size)
+        {
+            TMP_Text txt = CreateTmpText(name, parent, fontAsset, sharedMaterial, fontSize, initialText);
+            ConfigureTopLeftRect(txt.rectTransform, pos, size);
+            return txt;
+        }
+
+        private static TMP_Text CreateTmpText(
+            string name,
+            RectTransform parent,
+            TMP_FontAsset fontAsset,
+            Material sharedMaterial,
+            float fontSize,
+            string initialText)
+        {
+            GameObject go = new GameObject(name, typeof(RectTransform), typeof(TextMeshProUGUI));
+            go.layer = parent.gameObject.layer;
+            RectTransform rt = go.GetComponent<RectTransform>();
+            rt.SetParent(parent, false);
+
+            TextMeshProUGUI txt = go.GetComponent<TextMeshProUGUI>();
+            txt.font = fontAsset;
+            if (sharedMaterial != null)
+            {
+                txt.fontSharedMaterial = sharedMaterial;
+            }
+            txt.fontSize = fontSize;
+            txt.fontStyle = FontStyles.Bold;
+            txt.alignment = TextAlignmentOptions.Center;
+            txt.textWrappingMode = TextWrappingModes.NoWrap;
+            txt.color = Color.white;
+            txt.text = initialText;
+            txt.raycastTarget = false;
+            return txt;
+        }
+
+        private static void EnsureFolder(string assetFolderPath)
+        {
+            if (AssetDatabase.IsValidFolder(assetFolderPath)) return;
+            string[] segments = assetFolderPath.Split('/');
+            string current = segments[0];
+            for (int i = 1; i < segments.Length; i++)
+            {
+                string next = $"{current}/{segments[i]}";
+                if (!AssetDatabase.IsValidFolder(next))
+                {
+                    AssetDatabase.CreateFolder(current, segments[i]);
+                }
+                current = next;
+            }
+        }
+
+        private static void ConfigurePixelArtSpriteImporter(string assetPath)
+        {
+            TextureImporter importer = AssetImporter.GetAtPath(assetPath) as TextureImporter;
+            if (importer == null) return;
+
+            bool changed = false;
+            if (importer.textureType != TextureImporterType.Sprite)
+            {
+                importer.textureType = TextureImporterType.Sprite;
+                changed = true;
+            }
+            if (importer.spriteImportMode != SpriteImportMode.Single)
+            {
+                importer.spriteImportMode = SpriteImportMode.Single;
+                changed = true;
+            }
+            if (!Mathf.Approximately(importer.spritePixelsPerUnit, 32f))
+            {
+                importer.spritePixelsPerUnit = 32f;
+                changed = true;
+            }
+            if (importer.filterMode != FilterMode.Point)
+            {
+                importer.filterMode = FilterMode.Point;
+                changed = true;
+            }
+            if (importer.mipmapEnabled)
+            {
+                importer.mipmapEnabled = false;
+                changed = true;
+            }
+            if (importer.textureCompression != TextureImporterCompression.Uncompressed)
+            {
+                importer.textureCompression = TextureImporterCompression.Uncompressed;
+                changed = true;
+            }
+            if (!importer.alphaIsTransparency)
+            {
+                importer.alphaIsTransparency = true;
+                changed = true;
+            }
+            if (importer.npotScale != TextureImporterNPOTScale.None)
+            {
+                importer.npotScale = TextureImporterNPOTScale.None;
+                changed = true;
+            }
+
+            if (changed)
+            {
+                importer.SaveAndReimport();
+            }
+        }
+
+        private static Image CreateBar(
+            string name,
+            RectTransform parent,
+            Sprite trackSprite,
+            Sprite fillSprite,
+            Color trackBgColor,
+            Vector2 pos,
+            Vector2 size)
+        {
+            GameObject bgGo = new GameObject(name, typeof(RectTransform), typeof(Image));
             bgGo.layer = parent.gameObject.layer;
-            barRt = bgGo.GetComponent<RectTransform>();
+            RectTransform barRt = bgGo.GetComponent<RectTransform>();
             barRt.SetParent(parent, false);
-            barRt.anchorMin = new Vector2(0f, 1f);
-            barRt.anchorMax = new Vector2(0f, 1f);
-            barRt.pivot = new Vector2(0f, 1f);
-            barRt.anchoredPosition = pos;
-            barRt.sizeDelta = size;
+            ConfigureTopLeftRect(barRt, pos, size);
 
             Image bgImg = bgGo.GetComponent<Image>();
-            bgImg.sprite = sprite;
-            bgImg.color = bgColor;
+            bgImg.sprite = trackSprite;
+            bgImg.color = trackBgColor;
             bgImg.raycastTarget = false;
-
-            Outline outline = bgGo.GetComponent<Outline>();
-            outline.effectColor = Color.black;
-            outline.effectDistance = new Vector2(2f, -2f);
 
             GameObject fillGo = new GameObject("Fill", typeof(RectTransform), typeof(Image));
             fillGo.layer = parent.gameObject.layer;
@@ -191,8 +379,8 @@ namespace BaseOn.Editor.UISetup
             StretchRect(fillRt);
 
             Image fillImg = fillGo.GetComponent<Image>();
-            fillImg.sprite = sprite;
-            fillImg.color = fillColor;
+            fillImg.sprite = fillSprite;
+            fillImg.color = Color.white;
             fillImg.type = Image.Type.Filled;
             fillImg.fillMethod = Image.FillMethod.Horizontal;
             fillImg.fillOrigin = (int)Image.OriginHorizontal.Left;
@@ -201,26 +389,13 @@ namespace BaseOn.Editor.UISetup
             return fillImg;
         }
 
-        private static Text CreateOutlinedText(string name, RectTransform parent, Font font, int fontSize, TextAnchor alignment, string initialText)
+        private static void ConfigureTopLeftRect(RectTransform rt, Vector2 pos, Vector2 size)
         {
-            GameObject go = new GameObject(name, typeof(RectTransform), typeof(Text), typeof(Outline));
-            go.layer = parent.gameObject.layer;
-            RectTransform rt = go.GetComponent<RectTransform>();
-            rt.SetParent(parent, false);
-
-            Text txt = go.GetComponent<Text>();
-            txt.font = font;
-            txt.fontSize = fontSize;
-            txt.fontStyle = FontStyle.Bold;
-            txt.alignment = alignment;
-            txt.color = Color.white;
-            txt.text = initialText;
-            txt.raycastTarget = false;
-
-            Outline outline = go.GetComponent<Outline>();
-            outline.effectColor = Color.black;
-            outline.effectDistance = new Vector2(2f, -2f);
-            return txt;
+            rt.anchorMin = new Vector2(0f, 1f);
+            rt.anchorMax = new Vector2(0f, 1f);
+            rt.pivot = new Vector2(0f, 1f);
+            rt.anchoredPosition = pos;
+            rt.sizeDelta = size;
         }
 
         private static void StretchRect(RectTransform rt)
@@ -229,6 +404,15 @@ namespace BaseOn.Editor.UISetup
             rt.anchorMax = Vector2.one;
             rt.offsetMin = Vector2.zero;
             rt.offsetMax = Vector2.zero;
+        }
+
+        private static void ReportError(string message)
+        {
+            Debug.LogError($"[PlayerStatusHUDSetup] {message}");
+            if (!Application.isBatchMode)
+            {
+                EditorUtility.DisplayDialog("Setup Player Status HUD", message, "OK");
+            }
         }
     }
 }

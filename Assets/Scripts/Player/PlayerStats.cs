@@ -65,6 +65,20 @@ public class PlayerStats : MonoBehaviour
         OnManaChanged?.Invoke(_currentMp, maxMp);
     }
 
+    /// <summary>
+    /// Nạp lại MP, Level và EXP từ GameSession khi chuyển map.
+    /// </summary>
+    public void RestoreState(float savedMp, int savedLevel, float savedExp)
+    {
+        level = Mathf.Max(1, savedLevel);
+        _expToNextLevel = CalculateExpRequirement(level);
+        currentExp = Mathf.Max(0f, savedExp);
+        _currentMp = Mathf.Clamp(savedMp, 0f, maxMp);
+
+        OnManaChanged?.Invoke(_currentMp, maxMp);
+        OnExpChanged?.Invoke(level, currentExp, _expToNextLevel);
+    }
+
     public void GainExp(float amount)
     {
         if (amount <= 0f) return;

@@ -180,6 +180,15 @@ public class PlayerCombat : MonoBehaviour
         skillBar = bar;
     }
 
+    /// <summary>
+    /// Hủy ngay đòn đánh hoặc trạng thái vận chiêu đang dở (dùng khi chuyển map).
+    /// </summary>
+    public void CancelActiveAction()
+    {
+        StopAllCoroutines();
+        _isAttacking = false;
+    }
+
     // ── Unity Lifecycle ──────────────────────────────────────────
     private void Awake()
     {

@@ -1,4 +1,5 @@
 using System.Globalization;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -14,16 +15,16 @@ public class PlayerStatusHUD : MonoBehaviour
 
     [Header("HP Bar")]
     [SerializeField] private Image hpFillImage = null;
-    [SerializeField] private Text hpText = null;
+    [SerializeField] private TMP_Text hpText = null;
 
     [Header("MP Bar")]
     [SerializeField] private Image mpFillImage = null;
-    [SerializeField] private Text mpText = null;
+    [SerializeField] private TMP_Text mpText = null;
 
     [Header("EXP Bar")]
     [SerializeField] private Image expFillImage = null;
-    [SerializeField] private Text expText = null;
-    [SerializeField] private Text levelText = null;
+    [SerializeField] private TMP_Text expText = null;
+    [SerializeField] private TMP_Text levelText = null;
 
     [Header("Animation")]
     [SerializeField] private float fillLerpSpeed = 12f;
@@ -36,6 +37,17 @@ public class PlayerStatusHUD : MonoBehaviour
     private void OnEnable()
     {
         EnsureActivePlayerBound();
+    }
+
+    private void Start()
+    {
+        // Đồng bộ lại sau khi Awake() của nhân vật (K9/Wand) đã khởi tạo xong HP/MP/EXP
+        if (_boundController != null)
+        {
+            BindToPlayer(
+                _boundController.GetComponent<PlayerHealth>(),
+                _boundController.GetComponent<PlayerStats>());
+        }
     }
 
     private void OnDisable()

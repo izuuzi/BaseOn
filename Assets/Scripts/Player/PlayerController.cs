@@ -113,12 +113,26 @@ public class PlayerController : MonoBehaviour
         if (headAnimator != null) _headSr = headAnimator.GetComponent<SpriteRenderer>();
     }
 
-    /// <summary>Cập nhật hướng nhìn hiện tại của cả thân và đầu (dùng khi tấn công theo hướng chuột).</summary>
+    /// <summary>Cập nhật hướng nhìn hiện tại của cả thân và đầu (dùng khi tấn công hoặc spawn qua cổng).</summary>
     public void SetFacingDirection(Vector2 cardinalDir)
     {
         if (cardinalDir.sqrMagnitude < 0.01f) return;
-        _lastBodyDir = cardinalDir;
-        _lastHeadDir = cardinalDir;
+        Vector2 snapped = SnapCardinal(cardinalDir);
+        _lastBodyDir = snapped;
+        _lastHeadDir = snapped;
+        UpdateAnimator(bodyAnimator, false, _lastBodyDir);
+        UpdateAnimator(headAnimator, false, _lastHeadDir);
+    }
+
+    /// <summary>Hủy ngay trạng thái lướt đang chạy (dùng khi bước vào cổng chuyển map).</summary>
+    public void CancelDash()
+    {
+        _isDashing = false;
+        _dashRemainingTime = 0f;
+        if (_rb != null)
+        {
+            _rb.linearVelocity = Vector2.zero;
+        }
     }
 
     private void OnEnable()
