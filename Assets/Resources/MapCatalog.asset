@@ -14,10 +14,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::MapCatalog
   maps:
   - sceneName: TrainingRoom
-    displayName: "Ph\xF2ng Hu\u1EA5n Luy\u1EC7n"
-    subtitle: "Khu v\u1EF1c t\u1EADp luy\u1EC7n k\u1EF9 n\u0103ng"
+    displayName: "Th\u1EA3o nguy\xEAn t\xE2n th\u1EE7"
+    subtitle: "Kh\u1EDFi ngu\u1ED3n c\u1EE7a v\u1EA1n v\u1EADt"
   - sceneName: Map 1
-    displayName: "Th\u1EA3o Nguy\xEAn Slime"
+    displayName: "B\u1EDD bi\u1EC3n ph\xEDa \u0111\xF4ng"
     subtitle: "Khu v\u1EF1c s\u0103n qu\xE1i c\u01A1 b\u1EA3n"
   characters:
   - characterId: K9
