@@ -24,6 +24,8 @@ public class PlayerHealth : MonoBehaviour, IDamageable
     private Coroutine _flashRoutine;
 
     public event Action<float, float> OnHealthChanged;
+    public event Action OnDied;
+    public static event Action<PlayerHealth> OnAnyPlayerDied;
 
     public float CurrentHp => _currentHp;
     public float MaxHp => maxHp;
@@ -74,10 +76,16 @@ public class PlayerHealth : MonoBehaviour, IDamageable
             CameraController2D.Instance.TriggerShake(0.07f, 0.08f);
         }
 
-        if (_currentHp <= 0f && autoRefillOnZeroInPrototype)
+        if (_currentHp <= 0f)
         {
-            _currentHp = maxHp;
-            Debug.Log($"[PlayerHealth] {name} hết HP (Prototype mode) -> tự hồi đầy {maxHp} HP.");
+            OnDied?.Invoke();
+            OnAnyPlayerDied?.Invoke(this);
+
+            if (autoRefillOnZeroInPrototype)
+            {
+                _currentHp = maxHp;
+                Debug.Log($"[PlayerHealth] {name} hết HP (Prototype mode) -> tự hồi đầy {maxHp} HP.");
+            }
         }
 
         OnHealthChanged?.Invoke(_currentHp, maxHp);

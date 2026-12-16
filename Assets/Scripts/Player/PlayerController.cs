@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -63,10 +64,39 @@ public class PlayerController : MonoBehaviour
 
     /// <summary>True khi nhân vật đang trong trạng thái lướt (Dash).</summary>
     private float _externalSpeedMultiplier = 1f;
+    private readonly Dictionary<object, float> _slowMultipliers = new Dictionary<object, float>();
 
     public void SetSpeedMultiplier(float multiplier)
     {
         _externalSpeedMultiplier = Mathf.Clamp(multiplier, 0.1f, 3f);
+    }
+
+    /// <summary>Áp dụng hệ số làm chậm theo nguồn (vd: Puddle) để cộng dồn sạch với WaterWader.</summary>
+    public void SetSlowMultiplier(object source, float multiplier)
+    {
+        if (source == null) return;
+        _slowMultipliers[source] = Mathf.Clamp(multiplier, 0.1f, 1f);
+    }
+
+    public void ClearSlowMultiplier(object source)
+    {
+        if (source == null) return;
+        _slowMultipliers.Remove(source);
+    }
+
+    private float GetEffectiveSpeedMultiplier()
+    {
+        float mult = _externalSpeedMultiplier;
+        if (_slowMultipliers.Count > 0)
+        {
+            float lowestSlow = 1f;
+            foreach (float v in _slowMultipliers.Values)
+            {
+                if (v < lowestSlow) lowestSlow = v;
+            }
+            mult *= lowestSlow;
+        }
+        return Mathf.Clamp(mult, 0.1f, 3f);
     }
 
     public bool IsDashing => _isDashing;
@@ -273,7 +303,7 @@ public class PlayerController : MonoBehaviour
             return;
         }
 
-        _rb.linearVelocity = _moveInput * (moveSpeed * _externalSpeedMultiplier);
+        _rb.linearVelocity = _moveInput * (moveSpeed * GetEffectiveSpeedMultiplier());
     }
 
     /// <summary>

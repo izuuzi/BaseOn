@@ -90,6 +90,10 @@ public class SlimeEnemy : MonoBehaviour, IDamageable
     [SerializeField] private float dieAnimDuration = 0.7f;
     [SerializeField] private Vector2 respawnDelayRange = new Vector2(8f, 12f);
 
+    [Header("Boss Minion Mode (Quái triệu hồi bởi Boss)")]
+    [SerializeField] private bool isBossMinion = false;
+    [SerializeField] private string summonId = string.Empty;
+
     [Header("Hit Flash")]
     [SerializeField] private Color hitFlashColor = new Color(1f, 0.45f, 0.45f, 1f);
     [SerializeField] private float hitFlashDuration = 0.1f;
@@ -132,6 +136,7 @@ public class SlimeEnemy : MonoBehaviour, IDamageable
     private float _currentHp;
     private Transform _hostileTarget;
     private Collider2D _hostileTargetCollider;
+    private SlimeBossEnemy _bossOwner;
 
     // Patrol & Semi-Hostile movement targets
     private Vector2 _moveDestination;
@@ -160,6 +165,39 @@ public class SlimeEnemy : MonoBehaviour, IDamageable
 
     public SlimeElement Element => element;
     public float CurrentHp => _currentHp;
+    public bool IsBossMinion => isBossMinion;
+    public string SummonId => summonId;
+
+    /// <summary>
+    /// Cấu hình Slime này thành quái triệu hồi của Boss Slime:
+    /// - Mang ID riêng (tách biệt quái map), luôn ở trạng thái thù địch và truy đuổi không giới hạn phạm vi.
+    /// - Không tự hồi sinh khi chết; tự chết theo Boss nếu Boss bị tiêu diệt.
+    /// </summary>
+    public void ConfigureAsBossMinion(SlimeBossEnemy owner, string customSummonId, Transform initialTarget)
+    {
+        _bossOwner = owner;
+        isBossMinion = true;
+        summonId = customSummonId ?? string.Empty;
+        leashRadius = float.PositiveInfinity;
+
+        _hostileTarget = initialTarget;
+        _hostileTargetCollider = initialTarget != null ? ResolveTargetCollider(initialTarget) : null;
+        if (_hostileTarget == null)
+        {
+            AcquireHostileTarget();
+        }
+
+        if (_state != AiState.Dead)
+        {
+            EnterHostileState();
+        }
+    }
+
+    public void KillByOwnerDeath()
+    {
+        if (_state == AiState.Dead) return;
+        EnterDeadState();
+    }
 
     private void Awake()
     {
@@ -217,6 +255,12 @@ public class SlimeEnemy : MonoBehaviour, IDamageable
         if (_state == AiState.Dead)
         {
             StopAgent();
+            return;
+        }
+
+        if (isBossMinion && (_bossOwner == null || _bossOwner.IsDead))
+        {
+            EnterDeadState();
             return;
         }
 
@@ -320,16 +364,27 @@ public class SlimeEnemy : MonoBehaviour, IDamageable
     {
         if (!IsHostileTargetValid())
         {
-            EnterSemiHostileReturning();
+            if (isBossMinion)
+            {
+                StopAgent();
+                SetChasingAnim(false);
+            }
+            else
+            {
+                EnterSemiHostileReturning();
+            }
             return;
         }
 
-        float distFromSpawn = Vector2.Distance(transform.position, _spawnPosition);
-        if (distFromSpawn > leashRadius)
+        if (!isBossMinion)
         {
-            CancelActiveAttack();
-            EnterSemiHostileReturning();
-            return;
+            float distFromSpawn = Vector2.Distance(transform.position, _spawnPosition);
+            if (distFromSpawn > leashRadius)
+            {
+                CancelActiveAttack();
+                EnterSemiHostileReturning();
+                return;
+            }
         }
 
         if (_isPerformingAttack)
@@ -566,6 +621,16 @@ public class SlimeEnemy : MonoBehaviour, IDamageable
     private IEnumerator DeathAndRespawnRoutine()
     {
         yield return new WaitForSeconds(Mathf.Max(0.1f, dieAnimDuration));
+
+        if (isBossMinion)
+        {
+            if (_bossOwner != null)
+            {
+                _bossOwner.NotifyMinionRemoved(this);
+            }
+            Destroy(gameObject);
+            yield break;
+        }
 
         if (spriteRenderer != null)
         {

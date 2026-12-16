@@ -43775,6 +43775,67 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 1db17e745f70f09418d674e6c2bce6ba, type: 3}
+--- !u!1001 &1918547645
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 64324225210017016, guid: 6c47c4c2b4152f345b09c8f9e96efaae, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 18
+      objectReference: {fileID: 0}
+    - target: {fileID: 64324225210017016, guid: 6c47c4c2b4152f345b09c8f9e96efaae, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 3
+      objectReference: {fileID: 0}
+    - target: {fileID: 64324225210017016, guid: 6c47c4c2b4152f345b09c8f9e96efaae, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 64324225210017016, guid: 6c47c4c2b4152f345b09c8f9e96efaae, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 64324225210017016, guid: 6c47c4c2b4152f345b09c8f9e96efaae, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 64324225210017016, guid: 6c47c4c2b4152f345b09c8f9e96efaae, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 64324225210017016, guid: 6c47c4c2b4152f345b09c8f9e96efaae, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 64324225210017016, guid: 6c47c4c2b4152f345b09c8f9e96efaae, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 64324225210017016, guid: 6c47c4c2b4152f345b09c8f9e96efaae, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 64324225210017016, guid: 6c47c4c2b4152f345b09c8f9e96efaae, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2635891587920470787, guid: 6c47c4c2b4152f345b09c8f9e96efaae, type: 3}
+      propertyPath: patrolHalfSize
+      value: 5
+      objectReference: {fileID: 0}
+    - target: {fileID: 3710909406907625992, guid: 6c47c4c2b4152f345b09c8f9e96efaae, type: 3}
+      propertyPath: m_Name
+      value: Slime_Boss
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 6c47c4c2b4152f345b09c8f9e96efaae, type: 3}
 --- !u!1001 &1942024977
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -44336,3 +44397,4 @@ SceneRoots:
   - {fileID: 1779180844}
   - {fileID: 315894535}
   - {fileID: 1282777137}
+  - {fileID: 1918547645}

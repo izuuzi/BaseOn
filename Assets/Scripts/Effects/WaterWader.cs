@@ -25,6 +25,8 @@ public class WaterWader : MonoBehaviour
 
     [Header("Movement")]
     [SerializeField, Range(0.2f, 1.5f)] private float defaultWadeSpeedMultiplier = 0.82f;
+    [Tooltip("Nếu tắt (vd: Boss Slime sống ở vùng nước), chỉ cắt mặt nước & tạo sóng mà không bị làm chậm tốc độ")]
+    [SerializeField] private bool applySpeedPenalty = true;
 
     [Header("Water Shadow (Bóng nước bám dưới chân)")]
     [SerializeField] private Sprite waterShadowSprite = null;
@@ -159,9 +161,12 @@ public class WaterWader : MonoBehaviour
 
         ApplyClipPropertyBlock(wading, wading ? GetWaterPlaneY() : 0f);
 
-        float mult = wading ? speedMultiplier : 1f;
-        if (_playerController != null) _playerController.SetSpeedMultiplier(mult);
-        if (_slimeEnemy != null) _slimeEnemy.SetSpeedMultiplier(mult);
+        if (applySpeedPenalty)
+        {
+            float mult = wading ? speedMultiplier : 1f;
+            if (_playerController != null) _playerController.SetSpeedMultiplier(mult);
+            if (_slimeEnemy != null) _slimeEnemy.SetSpeedMultiplier(mult);
+        }
     }
 
     private float GetWaterPlaneY()
