@@ -202,6 +202,10 @@ MonoBehaviour:
   obstacleLayers:
     serializedVersion: 2
     m_Bits: 64
+  explosionShape: 2
+  explosionRadius: 0.5
+  explosionBoxSize: {x: 2, y: 2}
+  rotateExplosionBox: 1
   useAcceleration: 1
   initialSpeed: 2.5
   maxSpeed: 18

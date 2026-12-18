@@ -166,15 +166,26 @@ public class PlayerStatusHUD : MonoBehaviour
 
     private void HandleExpChanged(int lv, float currentExp, float expToNext)
     {
-        _targetExpFill = expToNext > 0f ? Mathf.Clamp01(currentExp / expToNext) : 0f;
+        bool isMaxLevel = playerStats != null ? playerStats.IsMaxLevel : expToNext <= 0f;
+        _targetExpFill = isMaxLevel
+            ? 1f
+            : (expToNext > 0f ? Mathf.Clamp01(currentExp / expToNext) : 0f);
+
         if (levelText != null)
         {
             levelText.text = $"Lv. {lv}";
         }
         if (expText != null)
         {
-            int pct = Mathf.FloorToInt(_targetExpFill * 100f);
-            expText.text = $"{pct}%";
+            if (isMaxLevel)
+            {
+                expText.text = "MAX";
+            }
+            else
+            {
+                int pct = Mathf.FloorToInt(_targetExpFill * 100f);
+                expText.text = $"{pct}%";
+            }
         }
     }
 

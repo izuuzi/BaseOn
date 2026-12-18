@@ -202,5 +202,9 @@ MonoBehaviour:
   obstacleLayers:
     serializedVersion: 2
     m_Bits: 64
+  explosionShape: 1
+  explosionRadius: 0.5
+  explosionBoxSize: {x: 1, y: 1}
+  rotateExplosionBox: 1
   rotateToDirection: 1
   rotationOffsetDegrees: -90

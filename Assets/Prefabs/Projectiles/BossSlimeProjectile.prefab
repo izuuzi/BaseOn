@@ -49,7 +49,7 @@ MonoBehaviour:
   maxRange: 9
   baseArcHeight: 2.1
   minFlightDuration: 0.45
-  impactDamage: 15
+  impactDamage: 30
   hitRadius: 0.55
   hitableMaxHeight: 0.65
   targetLayers:
@@ -57,8 +57,8 @@ MonoBehaviour:
     m_Bits: 128
   puddlePrefab: {fileID: 2051631638814412479, guid: 0d9dc3161ea448142ae639fcd52fdf7c, type: 3}
   puddleDuration: 5
-  puddleTickDamage: 4
-  puddleTickInterval: 0.5
+  puddleTickDamage: 15
+  puddleTickInterval: 0.25
   puddleSlowMultiplier: 0.6
   visualTransform: {fileID: 5383595006536512417}
   visualRenderer: {fileID: 8309462680400749738}

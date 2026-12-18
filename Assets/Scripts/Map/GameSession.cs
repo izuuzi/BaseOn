@@ -245,20 +245,21 @@ public class GameSession : MonoBehaviour
         if (!_snapshot.hasData || player == null)
             return;
 
-        PlayerHealth health = player.GetComponent<PlayerHealth>();
-        if (health != null)
-        {
-            health.RestoreState(_snapshot.currentHp, _snapshot.maxHp);
-            if (SceneTransitionManager.Instance != null && SceneTransitionManager.Instance.IsTransitioning)
-            {
-                health.SetInvulnerable(true);
-            }
-        }
-
         PlayerStats stats = player.GetComponent<PlayerStats>();
         if (stats != null)
         {
             stats.RestoreState(_snapshot.currentMp, _snapshot.level, _snapshot.currentExp);
+        }
+
+        PlayerHealth health = player.GetComponent<PlayerHealth>();
+        if (health != null)
+        {
+            float targetMaxHp = stats != null ? stats.MaxHp : _snapshot.maxHp;
+            health.RestoreState(_snapshot.currentHp, targetMaxHp);
+            if (SceneTransitionManager.Instance != null && SceneTransitionManager.Instance.IsTransitioning)
+            {
+                health.SetInvulnerable(true);
+            }
         }
     }
 

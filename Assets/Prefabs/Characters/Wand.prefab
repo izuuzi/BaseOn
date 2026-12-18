@@ -232,7 +232,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 28598d05e4c504b4a86290c6ccc7645b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerController
-  moveSpeed: 3.5
+  moveSpeed: 4
   moveAction: {fileID: -1680190386980627800, guid: 2bcd2660ca9b64942af0de543d8d7100, type: 3}
   lockMovementWhileAttacking: 1
   bodyAnimator: {fileID: 3905152773941120129}
@@ -276,8 +276,10 @@ MonoBehaviour:
   attackAction: {fileID: 1120369429361536294, guid: 2bcd2660ca9b64942af0de543d8d7100, type: 3}
   bodyAnimator: {fileID: 3905152773941120129}
   headAnimator: {fileID: 2107766737512722807}
+  skill1MpCost: 8
+  skill1CastTime: 0.15
   windupDelay: 0.15
-  attackCooldown: 0.5
+  attackCooldown: 0.7
   hitboxSize: {x: 1, y: 0.8}
   hitboxOffset: 0.7
   projectilePrefab: {fileID: 5839877223737481391, guid: a17145ebbb7728146b9e660515d4f581, type: 3}
@@ -288,26 +290,34 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 256
   baseDamage: 10
+  skill1AdRatio: 0.1
+  skill1ApRatio: 0.95
   hasSkill2: 1
   skill2Mode: 1
-  skill2Cooldown: 3.5
+  skill2MpCost: 30
+  skill2Cooldown: 6
   skill2TriggerName: Strike
-  skill2ActionDuration: 1.08
+  skill2ActionDuration: 1
   skill2FirstHitDelay: 0.25
-  skill2SecondHitDelay: 0.5
-  skill2AoESize: {x: 1.8, y: 1.4}
-  skill2AoEOffset: 0.9
+  skill2SecondHitDelay: 0.45
+  skill2AoESize: {x: 2, y: 1.5}
+  skill2AoEOffset: 1
   skill2DamagePerHit: 12
+  skill2Hit1AdRatio: 0.9
+  skill2Hit2AdRatio: 1.3
+  skill2HitApRatio: 0
   castStartTriggerName: CastStart
   castReleaseTriggerName: CastRelease
   castReleaseClipDuration: 0.33333334
   castReleaseFirePointNormalized: 0.5
-  skill2CastTime: 1.2
+  skill2CastTime: 1.5
   skill2ProjectilePrefab: {fileID: 5839877223737481391, guid: b2c50004a1114b229c33000000000004, type: 3}
   skill2ProjectileMaxSpeed: 18
   skill2ProjectileRange: 8
   skill2ProjectileSpawnOffset: 0.55
   skill2ProjectileDamage: 18
+  skill2ProjectileAdRatio: 0
+  skill2ProjectileApRatio: 1.2
   skillIcons:
   - {fileID: -8480054252564781331, guid: b84e0af7dd8ba194f933c9349b107a0b, type: 3}
   - {fileID: -4857396330041947145, guid: a1cbb538f857aca40b48ac6bc5c073b6, type: 3}
@@ -343,12 +353,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4e2d9a1b8c3f4e5a9b1c2d3e4f5a6b7c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerStats
-  maxMp: 100
-  mpRegenPerSecond: 2
+  statsProfile: {fileID: 11400000, guid: c1a2b3d4e5f64789a0b1c2d3e4f50003, type: 2}
+  maxMp: 200
+  mpRegenPerSecond: 3
   level: 1
+  maxLevel: 100
   currentExp: 0
-  baseExpToLevel: 100
-  expGrowthMultiplier: 1.25
+  expFormulaFactor: 25
   refillOnLevelUp: 1
 --- !u!1 &7100000000000000011
 GameObject:

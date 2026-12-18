@@ -210,46 +210,51 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: fcd201c383f5a5146a51c74d48809173, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SlimeBossEnemy
-  maxHp: 600
+  maxHp: 4500
   patrolHalfSize: 4
   aggroRadius: 10
   patrolMoveSpeed: 0.7
   chaseMoveSpeed: 1.4
   chaseStopDistance: 1.4
   patrolWaitTimeRange: {x: 1.5, y: 3}
-  globalCastLockoutRange: {x: 2, y: 4}
+  globalCastLockoutRange: {x: 2, y: 2.5}
   meleeTriggerRadius: 2.25
-  meleeCooldown: 3
-  meleeDamage: 18
+  meleeCooldown: 2
+  meleeDamage: 40
   meleeBoxSize: {x: 2, y: 2}
   meleeBoxOffset: 1.35
   attackAWindupDelay: 0.3
   attackATotalDuration: 0.6
   projectileRange: 9
-  projectileCooldown: 8
-  projectileDamage: 15
+  projectileCooldown: 6
+  projectileDamage: 30
   projectileSpawnOffset: 0.75
+  extraProjectileHpRatio: 0.5
+  extraProjectileCountBelowHalfHp: 2
+  extraProjectileSpreadHalfSize: 1.5
   projectilePrefab: {fileID: 8007663696327910955, guid: c66c735c20ef0f4479e5c37eb9725338, type: 3}
   puddlePrefab: {fileID: 2051631638814412479, guid: 0d9dc3161ea448142ae639fcd52fdf7c, type: 3}
-  beamTriggerRadius: 6
-  beamCooldown: 12
+  beamTriggerRadius: 8
+  beamLength: 10
+  beamCooldown: 10
   attackBWindupDuration: 0.6
   beamRecoveryDuration: 0.25
-  beamActiveDuration: 1.2
-  beamDamagePerHit: 12
+  beamActiveDuration: 1.45
+  beamDamagePerHit: 20
   beamHitInterval: 0.35
-  beamMaxHits: 3
+  beamMaxHits: 4
   beamMuzzleOffset: 0.85
   acidBeamPrefab: {fileID: 6382456799498296354, guid: 472bc10698f62254d81e1398b9520754, type: 3}
   roarHpThresholdRatio: 0.7
-  roarCooldown: 30
+  roarCooldown: 25
   roarAnimDuration: 0.8
   summonCountRange: {x: 3, y: 5}
   summonBoxHalfSize: 1.5
-  maxActiveMinions: 8
+  maxActiveMinions: 12
   hydroMinionPrefab: {fileID: 2316247301395392165, guid: 1db17e745f70f09418d674e6c2bce6ba, type: 3}
   dieAnimDuration: 1.6
   reviveAnimDuration: 1.2
+  expReward: 5000
   playerTargetLayers:
     serializedVersion: 2
     m_Bits: 128

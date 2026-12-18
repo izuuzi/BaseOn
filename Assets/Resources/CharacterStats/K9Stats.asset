@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c1a2b3d4e5f64789a0b1c2d3e4f50001, type: 3}
+  m_Name: K9Stats
+  m_EditorClassIdentifier: Assembly-CSharp::CharacterStatsProfile
+  baseMaxHp: 200
+  baseHpRegenPerSecond: 5
+  missingHpRegenPercentPerSecond: 5
+  baseMaxMp: 100
+  baseMpRegenPerSecond: 1
+  missingMpRegenPercentPerSecond: 1
+  baseArmor: 20
+  baseMoveSpeed: 3
+  baseAttackDamage: 20
+  baseAbilityPower: 0
+  baseCritRatePercent: 5
+  baseCritDamagePercent: 200
+  hpPerLevel: 50
+  hpRegenPerLevel: 3
+  mpPerLevel: 10
+  mpRegenPerLevel: 0.25
+  armorPerLevel: 10
+  attackDamagePerLevel: 3
+  abilityPowerPerLevel: 0

@@ -489,8 +489,8 @@ namespace BaseOn.Editor.SlimeBoss
                 var so = new SerializedObject(puddle);
                 so.FindProperty("totalDuration").floatValue = 5f;
                 so.FindProperty("fadeOutLeadTime").floatValue = 0.5f;
-                so.FindProperty("damagePerTick").floatValue = 4f;
-                so.FindProperty("tickInterval").floatValue = 0.5f;
+                so.FindProperty("damagePerTick").floatValue = 15f;
+                so.FindProperty("tickInterval").floatValue = 0.25f;
                 so.FindProperty("slowSpeedMultiplier").floatValue = 0.6f;
                 so.FindProperty("puddleHalfExtents").vector2Value = new Vector2(1.18f, 0.72f);
                 so.FindProperty("puddleCenterOffset").vector2Value = new Vector2(0f, -0.08f);
@@ -537,12 +537,12 @@ namespace BaseOn.Editor.SlimeBoss
                 so.FindProperty("groundSpeed").floatValue = 6.2f;
                 so.FindProperty("maxRange").floatValue = 9f;
                 so.FindProperty("baseArcHeight").floatValue = 2.1f;
-                so.FindProperty("impactDamage").floatValue = 15f;
+                so.FindProperty("impactDamage").floatValue = 30f;
                 so.FindProperty("hitRadius").floatValue = 0.55f;
                 so.FindProperty("puddlePrefab").objectReferenceValue = puddlePrefab;
                 so.FindProperty("puddleDuration").floatValue = 5f;
-                so.FindProperty("puddleTickDamage").floatValue = 4f;
-                so.FindProperty("puddleTickInterval").floatValue = 0.5f;
+                so.FindProperty("puddleTickDamage").floatValue = 15f;
+                so.FindProperty("puddleTickInterval").floatValue = 0.25f;
                 so.FindProperty("puddleSlowMultiplier").floatValue = 0.6f;
                 int playerLayer = LayerMask.NameToLayer("Player");
                 if (playerLayer >= 0) so.FindProperty("targetLayers").intValue = 1 << playerLayer;
@@ -578,12 +578,12 @@ namespace BaseOn.Editor.SlimeBoss
 
                 SlimeBossAcidBeam beam = go.AddComponent<SlimeBossAcidBeam>();
                 var so = new SerializedObject(beam);
-                so.FindProperty("totalDuration").floatValue = 1.2f;
+                so.FindProperty("totalDuration").floatValue = 1.45f;
                 so.FindProperty("fadeOutLeadTime").floatValue = 0.18f;
-                so.FindProperty("damagePerHit").floatValue = 12f;
+                so.FindProperty("damagePerHit").floatValue = 20f;
                 so.FindProperty("hitInterval").floatValue = 0.35f;
-                so.FindProperty("maxHits").intValue = 3;
-                so.FindProperty("beamLength").floatValue = 5.8f;
+                so.FindProperty("maxHits").intValue = 4;
+                so.FindProperty("beamLength").floatValue = 10f;
                 so.FindProperty("beamWidth").floatValue = 1.05f;
                 so.FindProperty("beamStartOffset").floatValue = 0.2f;
                 int playerLayer = LayerMask.NameToLayer("Player");
@@ -681,42 +681,43 @@ namespace BaseOn.Editor.SlimeBoss
                 // SlimeBossEnemy AI & Combat
                 SlimeBossEnemy boss = root.AddComponent<SlimeBossEnemy>();
                 var bossSo = new SerializedObject(boss);
-                bossSo.FindProperty("maxHp").floatValue = 600f;
+                bossSo.FindProperty("maxHp").floatValue = 4500f;
                 bossSo.FindProperty("patrolHalfSize").floatValue = 4f;
                 bossSo.FindProperty("aggroRadius").floatValue = 10f;
                 bossSo.FindProperty("patrolMoveSpeed").floatValue = 0.7f;
                 bossSo.FindProperty("chaseMoveSpeed").floatValue = 1.4f;
                 bossSo.FindProperty("chaseStopDistance").floatValue = 1.4f;
-                bossSo.FindProperty("globalCastLockoutRange").vector2Value = new Vector2(2f, 4f);
+                bossSo.FindProperty("globalCastLockoutRange").vector2Value = new Vector2(2f, 2.5f);
 
                 bossSo.FindProperty("meleeTriggerRadius").floatValue = 2.25f;
-                bossSo.FindProperty("meleeCooldown").floatValue = 3f;
-                bossSo.FindProperty("meleeDamage").floatValue = 18f;
+                bossSo.FindProperty("meleeCooldown").floatValue = 2f;
+                bossSo.FindProperty("meleeDamage").floatValue = 40f;
                 bossSo.FindProperty("meleeBoxSize").vector2Value = new Vector2(2f, 2f);
                 bossSo.FindProperty("meleeBoxOffset").floatValue = 1.35f;
 
                 bossSo.FindProperty("projectileRange").floatValue = 9f;
-                bossSo.FindProperty("projectileCooldown").floatValue = 8f;
-                bossSo.FindProperty("projectileDamage").floatValue = 15f;
+                bossSo.FindProperty("projectileCooldown").floatValue = 6f;
+                bossSo.FindProperty("projectileDamage").floatValue = 30f;
                 bossSo.FindProperty("projectilePrefab").objectReferenceValue = projPrefab;
                 bossSo.FindProperty("puddlePrefab").objectReferenceValue = puddlePrefab;
 
-                bossSo.FindProperty("beamTriggerRadius").floatValue = 6f;
-                bossSo.FindProperty("beamCooldown").floatValue = 12f;
+                bossSo.FindProperty("beamTriggerRadius").floatValue = 8f;
+                bossSo.FindProperty("beamLength").floatValue = 10f;
+                bossSo.FindProperty("beamCooldown").floatValue = 10f;
                 bossSo.FindProperty("attackBWindupDuration").floatValue = 0.6f;
                 bossSo.FindProperty("beamRecoveryDuration").floatValue = 0.25f;
-                bossSo.FindProperty("beamActiveDuration").floatValue = 1.2f;
-                bossSo.FindProperty("beamDamagePerHit").floatValue = 12f;
+                bossSo.FindProperty("beamActiveDuration").floatValue = 1.45f;
+                bossSo.FindProperty("beamDamagePerHit").floatValue = 20f;
                 bossSo.FindProperty("beamHitInterval").floatValue = 0.35f;
-                bossSo.FindProperty("beamMaxHits").intValue = 3;
+                bossSo.FindProperty("beamMaxHits").intValue = 4;
                 bossSo.FindProperty("acidBeamPrefab").objectReferenceValue = beamPrefab;
 
                 bossSo.FindProperty("roarHpThresholdRatio").floatValue = 0.7f;
-                bossSo.FindProperty("roarCooldown").floatValue = 30f;
+                bossSo.FindProperty("roarCooldown").floatValue = 25f;
                 bossSo.FindProperty("roarAnimDuration").floatValue = 0.8f;
                 bossSo.FindProperty("summonCountRange").vector2IntValue = new Vector2Int(3, 5);
                 bossSo.FindProperty("summonBoxHalfSize").floatValue = 1.5f;
-                bossSo.FindProperty("maxActiveMinions").intValue = 8;
+                bossSo.FindProperty("maxActiveMinions").intValue = 12;
                 GameObject hydroGo = AssetDatabase.LoadAssetAtPath<GameObject>($"{EnemyPrefabsRoot}/Slime_Hydro.prefab");
                 if (hydroGo != null)
                 {

@@ -93,6 +93,14 @@ public class SlimeEnemy : MonoBehaviour, IDamageable
     [Header("Boss Minion Mode (Quái triệu hồi bởi Boss)")]
     [SerializeField] private bool isBossMinion = false;
     [SerializeField] private string summonId = string.Empty;
+    [SerializeField] private int minionExtraProjectileCount = 2;
+    [Tooltip("Nửa cạnh vùng 3x3 quanh người chơi cho các quả cầu bắn thêm của Slime con")]
+    [SerializeField] private float minionExtraProjectileSpreadHalfSize = 1.5f;
+    [SerializeField] private Color bossEnragedTintColor = new Color(1f, 0.72f, 0.78f, 1f);
+
+    [Header("EXP Reward")]
+    [SerializeField] private Vector2Int normalExpRewardRange = new Vector2Int(10, 20);
+    [SerializeField] private Vector2Int bossMinionExpRewardRange = new Vector2Int(40, 60);
 
     [Header("Hit Flash")]
     [SerializeField] private Color hitFlashColor = new Color(1f, 0.45f, 0.45f, 1f);
@@ -137,6 +145,8 @@ public class SlimeEnemy : MonoBehaviour, IDamageable
     private Transform _hostileTarget;
     private Collider2D _hostileTargetCollider;
     private SlimeBossEnemy _bossOwner;
+    private float _minionDeathHealBossAmount = 75f;
+    private bool _killedByOwnerDeath;
 
     // Patrol & Semi-Hostile movement targets
     private Vector2 _moveDestination;
@@ -173,12 +183,26 @@ public class SlimeEnemy : MonoBehaviour, IDamageable
     /// - Mang ID riêng (tách biệt quái map), luôn ở trạng thái thù địch và truy đuổi không giới hạn phạm vi.
     /// - Không tự hồi sinh khi chết; tự chết theo Boss nếu Boss bị tiêu diệt.
     /// </summary>
-    public void ConfigureAsBossMinion(SlimeBossEnemy owner, string customSummonId, Transform initialTarget)
+    public void ConfigureAsBossMinion(
+        SlimeBossEnemy owner,
+        string customSummonId,
+        Transform initialTarget,
+        float customMaxHp = 600f,
+        float customMeleeDamage = 20f,
+        float customRangedDamage = 25f,
+        float deathHealBossAmount = 75f)
     {
         _bossOwner = owner;
         isBossMinion = true;
         summonId = customSummonId ?? string.Empty;
         leashRadius = float.PositiveInfinity;
+        _killedByOwnerDeath = false;
+
+        maxHp = Mathf.Max(1f, customMaxHp);
+        _currentHp = maxHp;
+        meleeDamage = Mathf.Max(0f, customMeleeDamage);
+        rangedDamage = Mathf.Max(0f, customRangedDamage);
+        _minionDeathHealBossAmount = Mathf.Max(0f, deathHealBossAmount);
 
         _hostileTarget = initialTarget;
         _hostileTargetCollider = initialTarget != null ? ResolveTargetCollider(initialTarget) : null;
@@ -196,6 +220,7 @@ public class SlimeEnemy : MonoBehaviour, IDamageable
     public void KillByOwnerDeath()
     {
         if (_state == AiState.Dead) return;
+        _killedByOwnerDeath = true;
         EnterDeadState();
     }
 
@@ -260,8 +285,14 @@ public class SlimeEnemy : MonoBehaviour, IDamageable
 
         if (isBossMinion && (_bossOwner == null || _bossOwner.IsDead))
         {
+            _killedByOwnerDeath = true;
             EnterDeadState();
             return;
+        }
+
+        if (isBossMinion && spriteRenderer != null && _flashRoutine == null)
+        {
+            spriteRenderer.color = GetRestoredColor();
         }
 
         if (_meleeCooldownTimer > 0f) _meleeCooldownTimer -= Time.deltaTime;
@@ -301,11 +332,17 @@ public class SlimeEnemy : MonoBehaviour, IDamageable
     {
         if (_state == AiState.Dead || amount <= 0f) return;
 
-        _currentHp = Mathf.Max(0f, _currentHp - amount);
+        float mitigated = CharacterStatsProfile.ApplyArmorMitigation(amount, GetEffectiveArmor());
+        _currentHp = Mathf.Max(0f, _currentHp - mitigated);
         TriggerHitFlash();
 
         if (_currentHp <= 0f)
         {
+            GrantKillExp();
+            if (isBossMinion && _bossOwner != null && !_killedByOwnerDeath)
+            {
+                _bossOwner.OnMinionKilled(this, _minionDeathHealBossAmount);
+            }
             EnterDeadState();
             return;
         }
@@ -541,7 +578,7 @@ public class SlimeEnemy : MonoBehaviour, IDamageable
                 if (dmg == null) dmg = hits[i].GetComponentInParent<IDamageable>();
                 if (dmg != null)
                 {
-                    dmg.TakeDamage(meleeDamage, lockedDir);
+                    dmg.TakeDamage(meleeDamage * GetEffectiveDamageMultiplier(), lockedDir);
                     break;
                 }
             }
@@ -579,10 +616,20 @@ public class SlimeEnemy : MonoBehaviour, IDamageable
         if (_state == AiState.Hostile && rangedProjectilePrefab != null)
         {
             // Chốt vị trí điểm rơi mục tiêu tại thời điểm nhả đạn (giới hạn bán kính 6 đơn vị)
+            Vector2 selfNow = GetSelfCenterPoint();
             Vector2 targetPosNow = IsHostileTargetValid() ? GetTargetAimPoint() : lockedTargetPos;
-            Vector2 spawnPos = GetSelfCenterPoint() + lockedDir * 0.25f;
-            SlimeArcProjectile proj = Instantiate(rangedProjectilePrefab, spawnPos, Quaternion.identity);
-            proj.Launch(spawnPos, targetPosNow, rangedDamage, rangedTriggerRadius, playerTargetLayers, GetElementTrailColor());
+            SpawnRangedProjectileToward(selfNow, targetPosNow, lockedDir, rangedTriggerRadius);
+
+            // Slime con do Boss sinh ra bắn thêm 2 quả cầu ngẫu nhiên trong vùng 3x3 quanh người chơi
+            if (isBossMinion && minionExtraProjectileCount > 0)
+            {
+                float extraRange = rangedTriggerRadius + minionExtraProjectileSpreadHalfSize * 1.45f;
+                for (int i = 0; i < minionExtraProjectileCount; i++)
+                {
+                    Vector2 extraTarget = PickMinionExtraTargetInBox(targetPosNow, minionExtraProjectileSpreadHalfSize);
+                    SpawnRangedProjectileToward(selfNow, extraTarget, lockedDir, extraRange);
+                }
+            }
         }
 
         float recovery = Mathf.Max(0f, attackTotalDuration - windup);
@@ -593,6 +640,57 @@ public class SlimeEnemy : MonoBehaviour, IDamageable
 
         _isPerformingAttack = false;
         _attackRoutine = null;
+    }
+
+    private void SpawnRangedProjectileToward(Vector2 selfCenter, Vector2 targetPos, Vector2 fallbackDir, float maxLobRange)
+    {
+        Vector2 delta = targetPos - selfCenter;
+        Vector2 dir = delta.sqrMagnitude > 0.0001f ? delta.normalized : fallbackDir;
+        Vector2 spawnPos = selfCenter + dir * 0.25f;
+        SlimeArcProjectile proj = Instantiate(rangedProjectilePrefab, spawnPos, Quaternion.identity);
+        proj.Launch(spawnPos, targetPos, rangedDamage * GetEffectiveDamageMultiplier(), maxLobRange, playerTargetLayers, GetElementTrailColor());
+    }
+
+    private float GetEffectiveArmor()
+    {
+        return isBossMinion && _bossOwner != null ? _bossOwner.CurrentBonusArmor : 0f;
+    }
+
+    private float GetEffectiveDamageMultiplier()
+    {
+        return isBossMinion && _bossOwner != null ? _bossOwner.CurrentDamageMultiplier : 1f;
+    }
+
+    private Color GetRestoredColor()
+    {
+        if (isBossMinion && _bossOwner != null && _bossOwner.IsLowHpEnraged)
+        {
+            return bossEnragedTintColor;
+        }
+        return _baseColor;
+    }
+
+    private static Vector2 PickMinionExtraTargetInBox(Vector2 center, float halfSize)
+    {
+        float safeHalf = Mathf.Max(0.1f, halfSize);
+        for (int attempt = 0; attempt < 5; attempt++)
+        {
+            Vector2 offset = new Vector2(Random.Range(-safeHalf, safeHalf), Random.Range(-safeHalf, safeHalf));
+            if (offset.sqrMagnitude >= 0.25f)
+            {
+                return center + offset;
+            }
+        }
+        return center + new Vector2(Random.Range(-safeHalf, safeHalf), Random.Range(-safeHalf, safeHalf));
+    }
+
+    private void GrantKillExp()
+    {
+        Vector2Int range = isBossMinion ? bossMinionExpRewardRange : normalExpRewardRange;
+        int minExp = Mathf.Max(0, Mathf.Min(range.x, range.y));
+        int maxExp = Mathf.Max(minExp, Mathf.Max(range.x, range.y));
+        int reward = Random.Range(minExp, maxExp + 1);
+        PlayerStats.GrantExpToActivePlayer(reward, _hostileTarget);
     }
 
     private void EnterDeadState()
@@ -830,7 +928,7 @@ public class SlimeEnemy : MonoBehaviour, IDamageable
     {
         spriteRenderer.color = hitFlashColor;
         yield return new WaitForSeconds(hitFlashDuration);
-        if (spriteRenderer != null) spriteRenderer.color = _baseColor;
+        if (spriteRenderer != null) spriteRenderer.color = GetRestoredColor();
         _flashRoutine = null;
     }
 

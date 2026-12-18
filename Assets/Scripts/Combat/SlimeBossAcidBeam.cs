@@ -8,14 +8,15 @@ using UnityEngine;
 public class SlimeBossAcidBeam : MonoBehaviour
 {
     [Header("Timing & Damage")]
-    [SerializeField] private float totalDuration = 1.2f;
+    [SerializeField] private float totalDuration = 1.45f;
     [SerializeField] private float fadeOutLeadTime = 0.18f;
-    [SerializeField] private float damagePerHit = 12f;
+    [SerializeField] private float damagePerHit = 20f;
     [SerializeField] private float hitInterval = 0.35f;
-    [SerializeField] private int maxHits = 3;
+    [SerializeField] private int maxHits = 4;
 
-    [Header("Beam Hitbox (6 units long along +X)")]
-    [SerializeField] private float beamLength = 5.8f;
+    [Header("Beam Hitbox (10 units long along +X)")]
+    [SerializeField] private float beamLength = 10.0f;
+    [SerializeField] private float spriteNativeLength = 6.0f;
     [SerializeField] private float beamWidth = 1.05f;
     [SerializeField] private float beamStartOffset = 0.2f;
     [SerializeField] private LayerMask targetLayers = new LayerMask();
@@ -44,6 +45,7 @@ public class SlimeBossAcidBeam : MonoBehaviour
         Vector2 origin,
         Vector2 direction,
         float duration,
+        float length,
         float hitDamage,
         float tickInterval,
         int hitLimit,
@@ -52,6 +54,7 @@ public class SlimeBossAcidBeam : MonoBehaviour
         _owner = owner;
         _direction = direction.sqrMagnitude > 0.0001f ? direction.normalized : Vector2.right;
         totalDuration = Mathf.Max(0.4f, duration);
+        beamLength = Mathf.Max(1f, length);
         damagePerHit = Mathf.Max(0f, hitDamage);
         hitInterval = Mathf.Max(0.1f, tickInterval);
         maxHits = Mathf.Max(1, hitLimit);
@@ -60,6 +63,8 @@ public class SlimeBossAcidBeam : MonoBehaviour
         transform.position = new Vector3(origin.x, origin.y, 0f);
         float angleDeg = Mathf.Atan2(_direction.y, _direction.x) * Mathf.Rad2Deg;
         transform.rotation = Quaternion.Euler(0f, 0f, angleDeg);
+        float scaleX = beamLength / Mathf.Max(0.1f, spriteNativeLength);
+        transform.localScale = new Vector3(scaleX, 1f, 1f);
 
         _elapsed = 0f;
         _nextHitTimer = 0.06f; // cho phép hit đầu ngay khi tia vừa phóng ra
@@ -135,7 +140,8 @@ public class SlimeBossAcidBeam : MonoBehaviour
             IDamageable dmg = col.GetComponent<IDamageable>() ?? col.GetComponentInParent<IDamageable>();
             if (dmg != null)
             {
-                dmg.TakeDamage(damagePerHit, _direction);
+                float dmgMult = _owner != null ? _owner.CurrentDamageMultiplier : 1f;
+                dmg.TakeDamage(damagePerHit * dmgMult, _direction);
                 return true;
             }
         }

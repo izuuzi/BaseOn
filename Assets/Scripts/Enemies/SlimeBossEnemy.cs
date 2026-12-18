@@ -8,7 +8,7 @@ using UnityEngine.AI;
 /// - Đi tuần trong phạm vi 8x8 đơn vị quanh điểm spawn bằng animation "idle" 4 hướng với tốc độ chậm.
 /// - Phát hiện người chơi trong bán kính 10 đơn vị (hoặc khi bị đánh) -> Thù địch, truy đuổi vô hạn đến khi người chơi chết hoặc rời map.
 /// - Sau mỗi lần cast bất kỳ chiêu nào, Boss bị khóa cast chiêu tiếp theo trong 2-4s (vẫn di chuyển truy đuổi chậm).
-/// - Kỹ năng (ưu tiên: Roar -> Cận chiến 2x2 -> Acid Beam -> Quả cầu Puddle):
+/// - Kỹ năng (ưu tiên: Roar -> Quả cầu Puddle -> Cận chiến 2x2 -> Acid Beam):
 ///   + Cận chiến ("attack_A"): phạm vi 2x2 ô phía trước, hồi chiêu 3s.
 ///   + Tầm xa 1 ("attack_A" + projectile -> puddle): tầm 9 đơn vị, hồi chiêu 8s; va chạm tạo Puddle 5s gây DoT + làm chậm.
 ///   + Tầm xa 2 ("attack_B" -> acid_beam): tầm <= 6 đơn vị, bám hướng người chơi trong lúc gồng attack_B rồi khóa bắn beam 1.2s (tối đa 3 hit), hồi chiêu 12s.
@@ -29,7 +29,8 @@ public class SlimeBossEnemy : MonoBehaviour, IDamageable
     }
 
     [Header("Stats & Territory")]
-    [SerializeField] private float maxHp = 600f;
+    [SerializeField] private float maxHp = 4500f;
+    [SerializeField] private float baseArmor = 0f;
     [Tooltip("Phạm vi đi tuần hình vuông 8x8 quanh điểm spawn (nửa cạnh = 4 đơn vị)")]
     [SerializeField] private float patrolHalfSize = 4f;
     [Tooltip("Bán kính phát hiện người chơi để vào trạng thái Thù địch (10 đơn vị)")]
@@ -41,50 +42,71 @@ public class SlimeBossEnemy : MonoBehaviour, IDamageable
     [SerializeField] private float chaseStopDistance = 1.4f;
     [SerializeField] private Vector2 patrolWaitTimeRange = new Vector2(1.5f, 3.0f);
 
-    [Header("Global Cast Lockout (2-4s sau mỗi chiêu)")]
-    [SerializeField] private Vector2 globalCastLockoutRange = new Vector2(2.0f, 4.0f);
+    [Header("Global Cast Lockout (2-2.5s sau mỗi chiêu)")]
+    [SerializeField] private Vector2 globalCastLockoutRange = new Vector2(2.0f, 2.5f);
 
-    [Header("Melee Attack (2x2 ô, attack_A, CD 3s)")]
+    [Header("Melee Attack (2x2 ô, attack_A, CD 2s)")]
     [SerializeField] private float meleeTriggerRadius = 2.25f;
-    [SerializeField] private float meleeCooldown = 3.0f;
-    [SerializeField] private float meleeDamage = 18f;
+    [SerializeField] private float meleeCooldown = 2.0f;
+    [SerializeField] private float meleeDamage = 40f;
     [SerializeField] private Vector2 meleeBoxSize = new Vector2(2.0f, 2.0f);
     [SerializeField] private float meleeBoxOffset = 1.35f;
     [SerializeField] private float attackAWindupDelay = 0.30f;
     [SerializeField] private float attackATotalDuration = 0.60f;
 
-    [Header("Ranged 1: Slime Orb -> Puddle (tầm 9, attack_A, CD 8s)")]
+    [Header("Ranged 1: Slime Orb -> Puddle (tầm 9, attack_A, CD 6s)")]
     [SerializeField] private float projectileRange = 9.0f;
-    [SerializeField] private float projectileCooldown = 8.0f;
-    [SerializeField] private float projectileDamage = 15f;
+    [SerializeField] private float projectileCooldown = 6.0f;
+    [SerializeField] private float projectileDamage = 30f;
     [SerializeField] private float projectileSpawnOffset = 0.75f;
+    [Tooltip("Tỉ lệ máu kích hoạt bắn thêm cầu nhầy (dưới 50% HP)")]
+    [SerializeField, Range(0.1f, 0.99f)] private float extraProjectileHpRatio = 0.5f;
+    [SerializeField] private int extraProjectileCountBelowHalfHp = 2;
+    [Tooltip("Nửa cạnh vùng 3x3 quanh người chơi cho các quả cầu bắn thêm (1.5 = 3x3 ô)")]
+    [SerializeField] private float extraProjectileSpreadHalfSize = 1.5f;
     [SerializeField] private SlimeBossProjectile projectilePrefab = null;
     [SerializeField] private SlimeBossPuddle puddlePrefab = null;
 
-    [Header("Ranged 2: Acid Beam (tầm <= 6, attack_B -> acid_beam, CD 12s)")]
-    [SerializeField] private float beamTriggerRadius = 6.0f;
-    [SerializeField] private float beamCooldown = 12.0f;
+    [Header("Ranged 2: Acid Beam (trigger <= 8, tầm bắn 10, attack_B -> acid_beam, CD 10s)")]
+    [SerializeField] private float beamTriggerRadius = 8.0f;
+    [SerializeField] private float beamLength = 10.0f;
+    [SerializeField] private float beamCooldown = 10.0f;
     [SerializeField] private float attackBWindupDuration = 0.60f;
     [SerializeField] private float beamRecoveryDuration = 0.25f;
-    [SerializeField] private float beamActiveDuration = 1.2f;
-    [SerializeField] private float beamDamagePerHit = 12f;
+    [SerializeField] private float beamActiveDuration = 1.45f;
+    [SerializeField] private float beamDamagePerHit = 20f;
     [SerializeField] private float beamHitInterval = 0.35f;
-    [SerializeField] private int beamMaxHits = 3;
+    [SerializeField] private int beamMaxHits = 4;
     [SerializeField] private float beamMuzzleOffset = 0.85f;
     [SerializeField] private SlimeBossAcidBeam acidBeamPrefab = null;
 
-    [Header("Summon Skill: Roar (mất >= 30% HP, CD 30s, gọi 3-5 Slime_Hydro)")]
+    [Header("Summon Skill: Roar (mất >= 30% HP, CD 25s, gọi 3-5 Slime_Hydro)")]
     [SerializeField, Range(0.1f, 0.99f)] private float roarHpThresholdRatio = 0.70f;
-    [SerializeField] private float roarCooldown = 30.0f;
+    [SerializeField] private float roarCooldown = 25.0f;
     [SerializeField] private float roarAnimDuration = 0.80f;
     [SerializeField] private Vector2Int summonCountRange = new Vector2Int(3, 5);
     [SerializeField] private float summonBoxHalfSize = 1.5f; // vùng 3x3 quanh người chơi
-    [SerializeField] private int maxActiveMinions = 8;
+    [SerializeField] private int maxActiveMinions = 12;
+    [SerializeField] private float minionMaxHp = 600f;
+    [SerializeField] private float minionMeleeDamage = 20f;
+    [SerializeField] private float minionRangedDamage = 25f;
+    [SerializeField] private float minionDeathHealBossAmount = 75f;
+    [SerializeField, Range(0.01f, 0.5f)] private float doubleHealHpThresholdRatio = 0.10f;
     [SerializeField] private SlimeEnemy hydroMinionPrefab = null;
+
+    [Header("Low HP Enrage Buff (<= 30% HP: +30 giáp & +100% sát thương cho Boss + Slime con)")]
+    [SerializeField, Range(0.05f, 0.99f)] private float lowHpBuffThresholdRatio = 0.30f;
+    [SerializeField] private float lowHpBonusArmor = 30f;
+    [SerializeField] private float lowHpBonusDamageRatio = 1.0f;
+    [SerializeField] private Color enragedTintColor = new Color(1f, 0.74f, 0.78f, 1f);
 
     [Header("Death & Revive")]
     [SerializeField] private float dieAnimDuration = 1.6f;
     [SerializeField] private float reviveAnimDuration = 1.2f;
+
+    [Header("EXP Reward")]
+    [Min(0f)]
+    [SerializeField] private float expReward = 5000f;
 
     [Header("References & Hit Flash")]
     [SerializeField] private LayerMask playerTargetLayers = new LayerMask();
@@ -144,6 +166,10 @@ public class SlimeBossEnemy : MonoBehaviour, IDamageable
     public bool IsDead => _state == BossState.Dead;
     public float CurrentHp => _currentHp;
     public float MaxHp => maxHp;
+    public bool IsLowHpEnraged => _state == BossState.Hostile && _currentHp > 0f && _currentHp <= maxHp * lowHpBuffThresholdRatio;
+    public float CurrentBonusArmor => IsLowHpEnraged ? lowHpBonusArmor : 0f;
+    public float CurrentArmor => baseArmor + CurrentBonusArmor;
+    public float CurrentDamageMultiplier => IsLowHpEnraged ? (1f + Mathf.Max(0f, lowHpBonusDamageRatio)) : 1f;
 
     private void Awake()
     {
@@ -249,11 +275,13 @@ public class SlimeBossEnemy : MonoBehaviour, IDamageable
     {
         if (_state == BossState.Dead || _state == BossState.Reviving || amount <= 0f) return;
 
-        _currentHp = Mathf.Max(0f, _currentHp - amount);
+        float mitigated = CharacterStatsProfile.ApplyArmorMitigation(amount, CurrentArmor);
+        _currentHp = Mathf.Max(0f, _currentHp - mitigated);
         TriggerHitFlash();
 
         if (_currentHp <= 0f)
         {
+            PlayerStats.GrantExpToActivePlayer(expReward, _hostileTarget);
             EnterDeadState();
             return;
         }
@@ -266,6 +294,8 @@ public class SlimeBossEnemy : MonoBehaviour, IDamageable
                 EnterHostileState();
             }
         }
+
+        RefreshEnrageVisualState();
     }
 
     // ── AI Patrol & Hostile ──────────────────────────────────────
@@ -336,7 +366,7 @@ public class SlimeBossEnemy : MonoBehaviour, IDamageable
         // Chỉ kiểm tra tung chiêu khi hết thời gian nghỉ giữa chiêu (2-4s)
         if (_globalLockoutTimer <= 0f)
         {
-            // 1. Roar (HP <= 70%, CD 30s, tầm không giới hạn)
+            // 1. Roar (HP <= 70%, CD 25s, tầm không giới hạn)
             if (_roarCooldownTimer <= 0f &&
                 _currentHp <= maxHp * roarHpThresholdRatio &&
                 hydroMinionPrefab != null &&
@@ -346,24 +376,24 @@ public class SlimeBossEnemy : MonoBehaviour, IDamageable
                 return;
             }
 
-            // 2. Đánh tầm gần 2x2 (attack_A, CD 3s)
+            // 2. Tầm xa 1: Quả cầu Puddle (attack_A -> projectile -> puddle, tầm <= 9, CD 6s)
+            if (dist <= projectileRange && _projectileCooldownTimer <= 0f && projectilePrefab != null)
+            {
+                _castRoutine = StartCoroutine(PerformProjectileRoutine());
+                return;
+            }
+
+            // 3. Đánh tầm gần 2x2 (attack_A, CD 2s)
             if (dist <= meleeTriggerRadius && _meleeCooldownTimer <= 0f)
             {
                 _castRoutine = StartCoroutine(PerformMeleeRoutine());
                 return;
             }
 
-            // 3. Tầm xa 2: Acid Beam (attack_B -> acid_beam, tầm <= 6, CD 12s)
+            // 4. Tầm xa 2: Acid Beam (attack_B -> acid_beam, tầm <= 8, CD 10s)
             if (dist <= beamTriggerRadius && _beamCooldownTimer <= 0f && acidBeamPrefab != null)
             {
                 _castRoutine = StartCoroutine(PerformAcidBeamRoutine());
-                return;
-            }
-
-            // 4. Tầm xa 1: Quả cầu Puddle (attack_A -> projectile -> puddle, tầm <= 9, CD 8s)
-            if (dist <= projectileRange && _projectileCooldownTimer <= 0f && projectilePrefab != null)
-            {
-                _castRoutine = StartCoroutine(PerformProjectileRoutine());
                 return;
             }
         }
@@ -404,7 +434,7 @@ public class SlimeBossEnemy : MonoBehaviour, IDamageable
                 IDamageable dmg = hits[i].GetComponent<IDamageable>() ?? hits[i].GetComponentInParent<IDamageable>();
                 if (dmg != null)
                 {
-                    dmg.TakeDamage(meleeDamage, lockedDir);
+                    dmg.TakeDamage(meleeDamage * CurrentDamageMultiplier, lockedDir);
                     break;
                 }
             }
@@ -433,18 +463,46 @@ public class SlimeBossEnemy : MonoBehaviour, IDamageable
         {
             Vector2 selfCenter = GetSelfCenterPoint();
             Vector2 targetNow = IsHostileTargetValid() ? GetTargetAimPoint() : selfCenter + lockedDir * 4f;
-            Vector2 shootDir = (targetNow - selfCenter);
-            shootDir = shootDir.sqrMagnitude > 0.0001f ? shootDir.normalized : lockedDir;
+            SpawnBossProjectileToward(selfCenter, targetNow, lockedDir, projectileRange);
 
-            Vector2 spawnPos = selfCenter + shootDir * projectileSpawnOffset;
-            SlimeBossProjectile proj = Instantiate(projectilePrefab, spawnPos, Quaternion.identity);
-            proj.Launch(this, spawnPos, targetNow, projectileDamage, projectileRange, playerTargetLayers, puddlePrefab);
+            if (_currentHp < maxHp * extraProjectileHpRatio && extraProjectileCountBelowHalfHp > 0)
+            {
+                for (int i = 0; i < extraProjectileCountBelowHalfHp; i++)
+                {
+                    Vector2 extraTarget = PickOffsetTargetInBox(targetNow, extraProjectileSpreadHalfSize);
+                    float extraRange = Mathf.Max(projectileRange, projectileRange + extraProjectileSpreadHalfSize * 1.45f);
+                    SpawnBossProjectileToward(selfCenter, extraTarget, lockedDir, extraRange);
+                }
+            }
         }
 
         float rem = Mathf.Max(0f, attackATotalDuration - windup);
         if (rem > 0f) yield return new WaitForSeconds(rem);
 
         FinishCastAndApplyGlobalLockout();
+    }
+
+    private void SpawnBossProjectileToward(Vector2 selfCenter, Vector2 targetPos, Vector2 fallbackDir, float maxLobRange)
+    {
+        Vector2 delta = targetPos - selfCenter;
+        Vector2 shootDir = delta.sqrMagnitude > 0.0001f ? delta.normalized : fallbackDir;
+        Vector2 spawnPos = selfCenter + shootDir * projectileSpawnOffset;
+        SlimeBossProjectile proj = Instantiate(projectilePrefab, spawnPos, Quaternion.identity);
+        proj.Launch(this, spawnPos, targetPos, projectileDamage, maxLobRange, playerTargetLayers, puddlePrefab);
+    }
+
+    private static Vector2 PickOffsetTargetInBox(Vector2 center, float halfSize)
+    {
+        float safeHalf = Mathf.Max(0.1f, halfSize);
+        for (int attempt = 0; attempt < 5; attempt++)
+        {
+            Vector2 offset = new Vector2(Random.Range(-safeHalf, safeHalf), Random.Range(-safeHalf, safeHalf));
+            if (offset.sqrMagnitude >= 0.25f)
+            {
+                return center + offset;
+            }
+        }
+        return center + new Vector2(Random.Range(-safeHalf, safeHalf), Random.Range(-safeHalf, safeHalf));
     }
 
     private IEnumerator PerformAcidBeamRoutine()
@@ -496,6 +554,7 @@ public class SlimeBossEnemy : MonoBehaviour, IDamageable
                 muzzlePos,
                 lockedAimDir,
                 beamActiveDuration,
+                beamLength,
                 beamDamagePerHit,
                 beamHitInterval,
                 beamMaxHits,
@@ -560,9 +619,26 @@ public class SlimeBossEnemy : MonoBehaviour, IDamageable
             _summonSequenceCounter++;
             string uniqueId = $"BossMinion_{_bossUniqueId}_{_summonSequenceCounter}";
             minion.name = $"Slime_Hydro_{uniqueId}";
-            minion.ConfigureAsBossMinion(this, uniqueId, _hostileTarget);
+            minion.ConfigureAsBossMinion(
+                this,
+                uniqueId,
+                _hostileTarget,
+                minionMaxHp,
+                minionMeleeDamage,
+                minionRangedDamage,
+                minionDeathHealBossAmount);
             _activeMinions.Add(minion);
         }
+    }
+
+    public void OnMinionKilled(SlimeEnemy minion, float baseHealAmount)
+    {
+        _activeMinions.Remove(minion);
+        if (_state != BossState.Hostile || _currentHp <= 0f || baseHealAmount <= 0f) return;
+
+        float mult = _currentHp <= maxHp * doubleHealHpThresholdRatio ? 2f : 1f;
+        _currentHp = Mathf.Min(maxHp, _currentHp + baseHealAmount * mult);
+        RefreshEnrageVisualState();
     }
 
     public void NotifyMinionRemoved(SlimeEnemy minion)
@@ -664,6 +740,7 @@ public class SlimeBossEnemy : MonoBehaviour, IDamageable
         _patrolWaitTimer = Random.Range(0.5f, 1.5f);
         StopAgent();
         UpdateAnimatorFacing(Vector2.down);
+        RefreshEnrageVisualState();
     }
 
     private void EnterDeadState()
@@ -687,6 +764,7 @@ public class SlimeBossEnemy : MonoBehaviour, IDamageable
 
         if (_deathOrReviveRoutine != null) StopCoroutine(_deathOrReviveRoutine);
         _deathOrReviveRoutine = StartCoroutine(DeathRoutine());
+        RefreshEnrageVisualState();
     }
 
     private IEnumerator DeathRoutine()
@@ -959,6 +1037,19 @@ public class SlimeBossEnemy : MonoBehaviour, IDamageable
         return center;
     }
 
+    private Color GetRestoredColor()
+    {
+        return IsLowHpEnraged ? enragedTintColor : _baseColor;
+    }
+
+    private void RefreshEnrageVisualState()
+    {
+        if (spriteRenderer != null && _flashRoutine == null)
+        {
+            spriteRenderer.color = GetRestoredColor();
+        }
+    }
+
     private void TriggerHitFlash()
     {
         if (spriteRenderer == null || !gameObject.activeInHierarchy) return;
@@ -970,7 +1061,7 @@ public class SlimeBossEnemy : MonoBehaviour, IDamageable
     {
         spriteRenderer.color = hitFlashColor;
         yield return new WaitForSeconds(hitFlashDuration);
-        if (spriteRenderer != null) spriteRenderer.color = _baseColor;
+        if (spriteRenderer != null) spriteRenderer.color = GetRestoredColor();
         _flashRoutine = null;
     }
 

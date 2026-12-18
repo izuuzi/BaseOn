@@ -12,8 +12,8 @@ public class SlimeBossPuddle : MonoBehaviour
     [Header("Duration & Damage")]
     [SerializeField] private float totalDuration = 5f;
     [SerializeField] private float fadeOutLeadTime = 0.5f;
-    [SerializeField] private float damagePerTick = 4f;
-    [SerializeField] private float tickInterval = 0.5f;
+    [SerializeField] private float damagePerTick = 15f;
+    [SerializeField] private float tickInterval = 0.25f;
     [SerializeField, Range(0.1f, 1f)] private float slowSpeedMultiplier = 0.6f;
 
     [Header("Hit Area (Top-down ellipse matching 96x96 puddle sprite)")]
@@ -144,8 +144,9 @@ public class SlimeBossPuddle : MonoBehaviour
                 IDamageable dmg = col.GetComponent<IDamageable>() ?? col.GetComponentInParent<IDamageable>();
                 if (dmg != null)
                 {
+                    float dmgMult = _owner != null ? _owner.CurrentDamageMultiplier : 1f;
                     Vector2 pushDir = delta.sqrMagnitude > 0.0001f ? delta.normalized : Vector2.down;
-                    dmg.TakeDamage(damagePerTick, pushDir);
+                    dmg.TakeDamage(damagePerTick * dmgMult, pushDir);
                     damagedAny = true;
                 }
             }

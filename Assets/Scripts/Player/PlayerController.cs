@@ -66,6 +66,13 @@ public class PlayerController : MonoBehaviour
     private float _externalSpeedMultiplier = 1f;
     private readonly Dictionary<object, float> _slowMultipliers = new Dictionary<object, float>();
 
+    public float BaseMoveSpeed => moveSpeed;
+
+    public void SetBaseMoveSpeed(float speed)
+    {
+        moveSpeed = Mathf.Max(0.1f, speed);
+    }
+
     public void SetSpeedMultiplier(float multiplier)
     {
         _externalSpeedMultiplier = Mathf.Clamp(multiplier, 0.1f, 3f);

@@ -128,12 +128,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b1dbb9321e568a346abd812b2e00eff4, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SlimeBossAcidBeam
-  totalDuration: 1.2
+  totalDuration: 1.45
   fadeOutLeadTime: 0.18
-  damagePerHit: 12
+  damagePerHit: 20
   hitInterval: 0.35
-  maxHits: 3
-  beamLength: 5.8
+  maxHits: 4
+  beamLength: 10
   beamWidth: 1.05
   beamStartOffset: 0.2
   targetLayers:

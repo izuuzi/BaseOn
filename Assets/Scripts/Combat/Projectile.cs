@@ -1,20 +1,39 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
 /// Đạn bay theo đường thẳng (dùng cho Fireball, FireArrow của Wand và các kỹ năng bắn thẳng).
-/// Hỗ trợ cả bay đều tốc độ cố định lẫn bay chậm ở giai đoạn đầu rồi tăng tốc dần ở các đơn vị sau.
+/// Hỗ trợ bay đều hoặc tăng tốc theo quãng đường, nổ AoE (Circle hoặc Box) và roll Crit độc lập cho từng mục tiêu.
 /// Tự hủy khi bay đủ tầm bắn tối đa (maxRange), hoặc phát nổ (Boom) rồi hủy khi va chạm mục tiêu / vật cản.
 /// Yêu cầu: Collider2D (Is Trigger = true) + Rigidbody2D (Kinematic, Gravity Scale = 0).
 /// </summary>
 [RequireComponent(typeof(Collider2D))]
 public class Projectile : MonoBehaviour
 {
+    public enum ExplosionShape
+    {
+        None = 0,
+        Circle = 1,
+        Box = 2
+    }
+
     [Header("Defaults (nếu không truyền từ Initialize)")]
     [SerializeField] private float speed = 8f;
     [SerializeField] private float maxRange = 6f;
     [SerializeField] private float damage = 10f;
     [SerializeField] private LayerMask hitLayers = new LayerMask();
     [SerializeField] private LayerMask obstacleLayers = new LayerMask();
+
+    [Header("Explosion AoE")]
+    [Tooltip("Hình dạng vùng nổ khi va chạm (None = đơn mục tiêu, Circle = hình tròn, Box = hình chữ nhật)")]
+    [SerializeField] private ExplosionShape explosionShape = ExplosionShape.None;
+    [Tooltip("Bán kính vùng nổ khi chọn Circle (vd: 0.5 = đường kính 1 ô)")]
+    [Min(0.05f)]
+    [SerializeField] private float explosionRadius = 0.5f;
+    [Tooltip("Kích thước vùng nổ khi chọn Box (vd: 2x2 ô)")]
+    [SerializeField] private Vector2 explosionBoxSize = new Vector2(2f, 2f);
+    [Tooltip("Xoay vùng nổ Box theo hướng bay của đạn")]
+    [SerializeField] private bool rotateExplosionBox = true;
 
     [Header("Distance Acceleration (Bay chậm đầu -> nhanh dần sau)")]
     [Tooltip("Bật để đạn bay chậm ở slowPhaseDistance đơn vị đầu rồi tăng tốc dần lên maxSpeed")]
@@ -46,7 +65,10 @@ public class Projectile : MonoBehaviour
     private Vector2 _direction = Vector2.right;
     private float _traveledDistance;
     private bool _hasHit;
+    private float _critRateNormalized;
+    private float _critDamageMultiplier = 1f;
     private Collider2D _col;
+    private readonly HashSet<IDamageable> _hitTargetsBuffer = new HashSet<IDamageable>();
 
     private void Awake()
     {
@@ -58,13 +80,31 @@ public class Projectile : MonoBehaviour
     }
 
     /// <summary>
-    /// Khởi tạo thông số bay cho viên đạn ngay sau khi Instantiate.
-    /// Nếu viên đạn bật useAcceleration, moveSpeed truyền vào sẽ đóng vai trò tốc độ tối đa (maxSpeed).
+    /// Khởi tạo thông số bay cho viên đạn ngay sau khi Instantiate (không Crit).
     /// </summary>
     public void Initialize(Vector2 direction, float damageAmount, float moveSpeed, float range, LayerMask targetLayers)
     {
+        Initialize(direction, damageAmount, 0f, 1f, moveSpeed, range, targetLayers);
+    }
+
+    /// <summary>
+    /// Khởi tạo thông số bay kèm cấu hình Crit để roll độc lập cho từng mục tiêu trúng vụ nổ.
+    /// Nếu viên đạn bật useAcceleration, moveSpeed truyền vào sẽ đóng vai trò tốc độ tối đa (maxSpeed).
+    /// </summary>
+    public void Initialize(
+        Vector2 direction,
+        float rawDamageAmount,
+        float critRateNormalized,
+        float critDamageMultiplier,
+        float moveSpeed,
+        float range,
+        LayerMask targetLayers)
+    {
         _direction = direction.sqrMagnitude > 0.0001f ? direction.normalized : Vector2.right;
-        damage = damageAmount;
+        damage = rawDamageAmount;
+        _critRateNormalized = Mathf.Clamp01(critRateNormalized);
+        _critDamageMultiplier = Mathf.Max(1f, critDamageMultiplier);
+
         speed = Mathf.Max(0.1f, moveSpeed);
         if (useAcceleration && moveSpeed > initialSpeed)
         {
@@ -138,30 +178,24 @@ public class Projectile : MonoBehaviour
         // Va chạm vật cản (tường, cây...)
         if ((obstacleLayers.value & otherMask) != 0)
         {
-            TriggerImpact();
+            TriggerImpact(directTarget: null);
             return;
         }
 
         // Va chạm mục tiêu nhận damage
         if ((hitLayers.value & otherMask) != 0)
         {
-            IDamageable target = other.GetComponent<IDamageable>();
-            if (target == null)
-            {
-                target = other.GetComponentInParent<IDamageable>();
-            }
-            if (target != null)
-            {
-                target.TakeDamage(damage, _direction);
-            }
-            TriggerImpact();
+            IDamageable directTarget = ResolveDamageable(other);
+            TriggerImpact(directTarget);
         }
     }
 
-    private void TriggerImpact()
+    private void TriggerImpact(IDamageable directTarget)
     {
         _hasHit = true;
         if (_col != null) _col.enabled = false;
+
+        ApplyImpactDamage(directTarget);
 
         if (CameraController2D.Instance != null)
         {
@@ -183,11 +217,84 @@ public class Projectile : MonoBehaviour
         }
     }
 
+    private void ApplyImpactDamage(IDamageable directTarget)
+    {
+        _hitTargetsBuffer.Clear();
+
+        if (directTarget != null && _hitTargetsBuffer.Add(directTarget))
+        {
+            DealRolledDamage(directTarget);
+        }
+
+        if (explosionShape == ExplosionShape.None)
+        {
+            return;
+        }
+
+        Vector2 center = transform.position;
+        Collider2D[] hits;
+        if (explosionShape == ExplosionShape.Circle)
+        {
+            hits = Physics2D.OverlapCircleAll(center, Mathf.Max(0.05f, explosionRadius), hitLayers);
+        }
+        else
+        {
+            float angle = rotateExplosionBox ? Mathf.Atan2(_direction.y, _direction.x) * Mathf.Rad2Deg : 0f;
+            hits = Physics2D.OverlapBoxAll(center, explosionBoxSize, angle, hitLayers);
+        }
+
+        for (int i = 0; i < hits.Length; i++)
+        {
+            IDamageable target = ResolveDamageable(hits[i]);
+            if (target != null && _hitTargetsBuffer.Add(target))
+            {
+                DealRolledDamage(target);
+            }
+        }
+    }
+
+    private void DealRolledDamage(IDamageable target)
+    {
+        bool isCrit = _critRateNormalized > 0f && Random.value < _critRateNormalized;
+        float finalDamage = isCrit ? damage * _critDamageMultiplier : damage;
+        target.TakeDamage(finalDamage, _direction);
+    }
+
+    private static IDamageable ResolveDamageable(Collider2D col)
+    {
+        if (col == null) return null;
+        IDamageable target = col.GetComponent<IDamageable>();
+        if (target == null)
+        {
+            target = col.GetComponentInParent<IDamageable>();
+        }
+        return target;
+    }
+
     private void ApplyRotation()
     {
         if (!rotateToDirection) return;
 
         float angle = Mathf.Atan2(_direction.y, _direction.x) * Mathf.Rad2Deg + rotationOffsetDegrees;
         transform.rotation = Quaternion.Euler(0f, 0f, angle);
+    }
+
+    private void OnDrawGizmosSelected()
+    {
+        if (explosionShape == ExplosionShape.None) return;
+
+        Gizmos.color = new Color(1f, 0.35f, 0.1f, 0.7f);
+        if (explosionShape == ExplosionShape.Circle)
+        {
+            Gizmos.DrawWireSphere(transform.position, explosionRadius);
+        }
+        else
+        {
+            float angle = rotateExplosionBox ? Mathf.Atan2(_direction.y, _direction.x) * Mathf.Rad2Deg : 0f;
+            Matrix4x4 prev = Gizmos.matrix;
+            Gizmos.matrix = Matrix4x4.TRS(transform.position, Quaternion.Euler(0f, 0f, angle), Vector3.one);
+            Gizmos.DrawWireCube(Vector3.zero, explosionBoxSize);
+            Gizmos.matrix = prev;
+        }
     }
 }

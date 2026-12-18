@@ -14,14 +14,14 @@ public class SlimeBossProjectile : MonoBehaviour
     [SerializeField] private float minFlightDuration = 0.45f;
 
     [Header("Impact & Puddle")]
-    [SerializeField] private float impactDamage = 15f;
+    [SerializeField] private float impactDamage = 30f;
     [SerializeField] private float hitRadius = 0.55f;
     [SerializeField] private float hitableMaxHeight = 0.65f;
     [SerializeField] private LayerMask targetLayers = new LayerMask();
     [SerializeField] private SlimeBossPuddle puddlePrefab = null;
     [SerializeField] private float puddleDuration = 5f;
-    [SerializeField] private float puddleTickDamage = 4f;
-    [SerializeField] private float puddleTickInterval = 0.5f;
+    [SerializeField] private float puddleTickDamage = 15f;
+    [SerializeField] private float puddleTickInterval = 0.25f;
     [SerializeField, Range(0.1f, 1f)] private float puddleSlowMultiplier = 0.6f;
 
     [Header("Visual & Trail")]
@@ -160,7 +160,8 @@ public class SlimeBossProjectile : MonoBehaviour
             IDamageable dmg = hits[i].GetComponent<IDamageable>() ?? hits[i].GetComponentInParent<IDamageable>();
             if (dmg != null)
             {
-                dmg.TakeDamage(impactDamage, _travelDir);
+                float dmgMult = _owner != null ? _owner.CurrentDamageMultiplier : 1f;
+                dmg.TakeDamage(impactDamage * dmgMult, _travelDir);
                 return true;
             }
         }
